@@ -3,7 +3,9 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { createTvScreen, updateTvScreen, deleteTvScreen, getAdminCabinets, getAdminQueues, getTvScreens, unpairTvScreen } from '../../api/admin'
+import { createTvScreen, updateTvScreen, deleteTvScreen, getAdminCabinets, getAdminQueues, getTvScreens, getTvOptions, unpairTvScreen } from '../../api/admin'
+import { useAuth } from '../../app/AuthContext'
+import { hasModule } from '../../lib/adminPermissions'
 import type { AdminQueue, Cabinet, TvScreen } from '../../api/types'
 import { listDepartments, listMedia } from '../../api/signage'
 import type { Department, MediaAsset } from '../../api/signage'
@@ -18,10 +20,13 @@ import { tvConnectionStatus } from '../../lib/tvConnection'
  */
 export default function AdminTvScreensPage({ organizationId }: { organizationId?: string }) {
   const { t, i18n } = useTranslation()
+  const { user } = useAuth()
+  const canTv = !!user && hasModule(user, 'tv')
+  const canQueues = !!user && hasModule(user, 'queues')
   const [loadError, setLoadError] = useState(false)
   const [screens, setScreens] = useState<TvScreen[] | null>(null)
-  const [queues, setQueues] = useState<AdminQueue[]>([])
-  const [cabinets, setCabinets] = useState<Cabinet[]>([])
+  const [queues, setQueues] = useState<(Pick<AdminQueue, 'id' | 'name'> & Partial<AdminQueue>)[]>([])
+  const [cabinets, setCabinets] = useState<(Pick<Cabinet, 'id' | 'label' | 'queue_id'> & Partial<Cabinet>)[]>([])
   const [media, setMedia] = useState<MediaAsset[]>([])
   const [departments, setDepartments] = useState<Department[]>([])
   const [language, setLanguage] = useState<TvScreen['language']>('ru')
@@ -39,16 +44,15 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
   async function load() {
     setLoadError(false)
     try {
-    const [screenList, queueList, cabinetList, mediaList, departmentList] = await Promise.all([
+    const [screenList, options, mediaList, departmentList] = await Promise.all([
       getTvScreens(organizationId),
-      getAdminQueues(organizationId),
-      getAdminCabinets(organizationId),
-      listMedia(organizationId),
-      listDepartments(organizationId),
+      canQueues ? Promise.all([getAdminQueues(organizationId), getAdminCabinets(organizationId)]).then(([queues, cabinets]) => ({ queues, cabinets })) : getTvOptions(organizationId),
+      canTv ? listMedia(organizationId) : Promise.resolve([]),
+      canTv ? listDepartments(organizationId) : Promise.resolve([]),
     ])
     setScreens(screenList)
-    setQueues(queueList)
-    setCabinets(cabinetList)
+    setQueues(options.queues)
+    setCabinets(options.cabinets)
     setMedia(mediaList)
     setDepartments(departmentList)
     } catch { setLoadError(true) }
@@ -56,7 +60,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
 
   useEffect(() => {
     void load()
-  }, [organizationId])
+  }, [organizationId, canTv, canQueues])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -126,13 +130,13 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
   }
 
   function visibleCabinets(screen: TvScreen) {
-    return cabinets.filter((cabinet) => cabinet.is_active && !cabinet.deleted_at && (
+    return cabinets.filter((cabinet) => cabinet.is_active !== false && !cabinet.deleted_at && (
       screen.queue_id ? cabinet.queue_id === screen.queue_id
         : screen.queue_selection_mode === 'all' || (cabinet.queue_id !== null && screen.selected_queue_ids.includes(cabinet.queue_id))
     ))
   }
 
-  const activeQueues = queues.filter((queue) => queue.is_active && !queue.deleted_at)
+  const activeQueues = queues.filter((queue) => queue.is_active !== false && !queue.deleted_at)
 
   return (
     <div className="admin-tv-screens">
@@ -146,7 +150,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
           onChange={(e) => setName(e.target.value)}
         />
         <select aria-label={t('signage.screenMode')} value={displayMode} onChange={(e) => setDisplayMode(e.target.value as TvScreen['display_mode'])}>
-          <option value="queue">{t('signage.modeQueue')}</option><option value="schedule">{t('signage.modeSchedule')}</option><option value="media">{t('signage.modeMedia')}</option>
+          <option value="queue">{t('signage.modeQueue')}</option>{canTv && <><option value="schedule">{t('signage.modeSchedule')}</option><option value="media">{t('signage.modeMedia')}</option></>}
         </select>
         <select aria-label={t('adminTv.columns.queue')} value={queueId} disabled={displayMode !== 'queue'} onChange={(e) => setQueueId(e.target.value)}>
           <option value="">{t('adminTv.multiQueue')}</option>
@@ -229,7 +233,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
                 </div>
                 <div className="admin-tv-screens__fields">
                   <label>{t('adminTv.nameLabel')}<input type="text" defaultValue={screen.name} key={`${screen.id}-${screen.name}`} maxLength={200} disabled={submitting} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={(e) => { const value = e.currentTarget.value.trim(); if (!value) { e.currentTarget.value = screen.name; return } if (value !== screen.name) void changeScreen(screen, { name: value }) }} /></label>
-                  <label>{t('signage.screenMode')}<select value={screen.display_mode} disabled={submitting} onChange={(e) => void changeScreen(screen, { display_mode: e.target.value as TvScreen['display_mode'] })}><option value="queue">{t('signage.modeQueue')}</option><option value="schedule">{t('signage.modeSchedule')}</option><option value="media">{t('signage.modeMedia')}</option></select></label>
+                  <label>{t('signage.screenMode')}<select value={screen.display_mode} disabled={submitting} onChange={(e) => void changeScreen(screen, { display_mode: e.target.value as TvScreen['display_mode'] })}><option value="queue">{t('signage.modeQueue')}</option>{canTv && <><option value="schedule">{t('signage.modeSchedule')}</option><option value="media">{t('signage.modeMedia')}</option></>}</select></label>
                   <label>{t('adminTv.language')}<select value={screen.language} disabled={submitting} onChange={(e) => void changeLanguage(screen, e.target.value as TvScreen['language'])}><option value="kk">Қазақша</option><option value="ru">Русский</option><option value="en">English</option></select></label>
                   {screen.display_mode === 'queue' && <label>{t('adminTv.queueBoard.screenSource')}<select value={screen.queue_id ?? ''} disabled={submitting} onChange={(e) => void changeScreen(screen, { queue_id: e.target.value || null })}><option value="">{t('adminTv.multiQueue')}</option>{queues.map((queue) => <option key={queue.id} value={queue.id}>{queue.name}</option>)}</select></label>}
                   {screen.display_mode === 'schedule' && <label>{t('signage.slideSeconds')}<input type="number" min="5" max="120" defaultValue={screen.slide_seconds} key={`${screen.id}-${screen.slide_seconds}`} disabled={submitting} onBlur={(e) => { const value = Number(e.target.value); if (value >= 5 && value <= 120 && value !== screen.slide_seconds) void changeScreen(screen, { slide_seconds: value }) }} /></label>}
@@ -241,7 +245,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
                     <label><input type="radio" name={`queues-${screen.id}`} checked={screen.queue_selection_mode === 'all'} disabled={submitting} onChange={() => void changeScreen(screen, { queue_selection_mode: 'all' })} />{t('adminTv.queueBoard.allQueues')}</label>
                     <label><input type="radio" name={`queues-${screen.id}`} checked={screen.queue_selection_mode === 'selected'} disabled={submitting} onChange={() => void changeScreen(screen, { queue_selection_mode: 'selected' })} />{t('adminTv.queueBoard.selectedQueues')}</label>
                     {screen.queue_selection_mode === 'selected' && <div className="admin-tv-screens__media-options">
-                      {queues.filter((queue) => queue.is_active && !queue.deleted_at).length === 0 ? <p>{t('adminTv.queueBoard.noQueues')}</p> : queues.filter((queue) => queue.is_active && !queue.deleted_at).map((queue) => <label key={queue.id}><input type="checkbox" checked={screen.selected_queue_ids.includes(queue.id)} disabled={submitting} onChange={() => void changeScreen(screen, { selected_queue_ids: screen.selected_queue_ids.includes(queue.id) ? screen.selected_queue_ids.filter((id) => id !== queue.id) : [...screen.selected_queue_ids, queue.id] })} />{queue.name}</label>)}
+                      {activeQueues.length === 0 ? <p>{t('adminTv.queueBoard.noQueues')}</p> : activeQueues.map((queue) => <label key={queue.id}><input type="checkbox" checked={screen.selected_queue_ids.includes(queue.id)} disabled={submitting} onChange={() => void changeScreen(screen, { selected_queue_ids: screen.selected_queue_ids.includes(queue.id) ? screen.selected_queue_ids.filter((id) => id !== queue.id) : [...screen.selected_queue_ids, queue.id] })} />{queue.name}</label>)}
                       <small>{t('adminTv.queueBoard.queueHint')}</small>
                     </div>}
                   </fieldset>}

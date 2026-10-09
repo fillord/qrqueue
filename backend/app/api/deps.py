@@ -75,7 +75,19 @@ def require_role(*roles: str):
     return dependency
 
 
-current_admin = require_role(UserRole.org_admin.value, UserRole.superadmin.value)
+async def current_admin(request: Request, user: User = Depends(current_user)) -> User:
+    from app.permissions import admin_api_modules, full_admin, has_module
+    if user.role not in (UserRole.org_admin, UserRole.superadmin):
+        raise HTTPException(status_code=403, detail="Not enough permissions")
+    if user.role == UserRole.superadmin:
+        return user
+    # FastAPI's lazy included routers keep an unprefixed route.path. The ASGI
+    # path is decoded, excludes query parameters and includes the /api mount.
+    modules = admin_api_modules(request.scope["path"], request.method)
+    allowed = full_admin(user) if modules is None else any(has_module(user, item) for item in modules)
+    if not allowed:
+        raise HTTPException(status_code=403, detail={"code": "module_access_denied"})
+    return user
 
 
 async def current_organization_id(

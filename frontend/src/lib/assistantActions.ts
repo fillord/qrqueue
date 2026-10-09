@@ -1,10 +1,24 @@
-import type { UserRole } from '../api/types'
+import type { User, UserRole } from '../api/types'
+import { adminPathAllowed } from './adminPermissions'
 import type { AssistantTourStep } from './assistantGuidance'
 
 export interface AssistantAction {
   labelKey: string
   steps: AssistantTourStep[]
   destination?: { path: string; steps: AssistantTourStep[] }
+}
+
+export function allowedAssistantSteps(steps: AssistantTourStep[], user: User): AssistantTourStep[] {
+  return steps.filter((step) => {
+    const destinations = [...step.selector.matchAll(/href="([^"]+)"/g)].map((match) => match[1])
+    return destinations.every((path) => adminPathAllowed(user, path))
+  })
+}
+
+export function allowedAssistantAction(action: AssistantAction | undefined, user: User): AssistantAction | undefined {
+  if (!action || (action.destination && !adminPathAllowed(user, action.destination.path))) return undefined
+  const steps = allowedAssistantSteps(action.steps, user)
+  return steps.length ? { ...action, steps } : undefined
 }
 
 const step = (selector: string, titleKey: string, bodyKey: string): AssistantTourStep => ({ selector, titleKey, bodyKey })

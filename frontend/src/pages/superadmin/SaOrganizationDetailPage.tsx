@@ -99,7 +99,7 @@ export default function SaOrganizationDetailPage() {
     finally { await load() }
   }
 
-  async function handleEditAdmin(payload: { email: string; full_name: string; password?: string }) {
+  async function handleEditAdmin(payload: { email: string; full_name: string; password?: string; admin_modules: import('../../api/types').AdminModule[] }) {
     if (!id || !editingAdmin) return
     try { await updateOrgAdmin(id, editingAdmin.id, payload); setEditingAdmin(null) }
     catch (err) { push(apiErrorMessage(err, t)) }
@@ -165,6 +165,7 @@ export default function SaOrganizationDetailPage() {
               <tr>
                 <th>{t('admin.users.columns.fullName')}</th>
                 <th>{t('admin.users.columns.email')}</th>
+                <th>{t('adminAccess.title')}</th>
                 <th>{t('admin.users.columns.status')}</th>
                 <th />
               </tr>
@@ -174,6 +175,7 @@ export default function SaOrganizationDetailPage() {
                 <tr key={admin.id}>
                   <td>{admin.full_name}</td>
                   <td>{admin.email}</td>
+                  <td>{(admin.admin_modules ?? ['attendance', 'tv', 'queues']).map((module) => t(`adminAccess.${module}`)).join(' · ') || t('adminAccess.none')}</td>
                   <td>
                     <StatusBadge
                       tone={admin.is_active ? 'success' : 'neutral'}

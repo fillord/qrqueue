@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { askAssistant, getAssistantStatus } from '../api/assistant'
 import type { User } from '../api/types'
-import { getAssistantAction, getAssistantActionById, type AssistantAction } from '../lib/assistantActions'
+import { allowedAssistantAction, allowedAssistantSteps, getAssistantAction, getAssistantActionById, type AssistantAction } from '../lib/assistantActions'
 import { getAssistantGuidance, getAssistantTour } from '../lib/assistantGuidance'
 import AssistantTour from './AssistantTour'
 import './assistant-pet.css'
@@ -50,7 +50,7 @@ export default function AssistantPet({ user }: { user: User }) {
   const { t, i18n } = useTranslation()
   const { pathname } = useLocation()
   const guidance = getAssistantGuidance(pathname, user.role)
-  const tour = getAssistantTour(pathname, user.role)
+  const tour = allowedAssistantSteps(getAssistantTour(pathname, user.role), user)
   const [open, setOpen] = useState(false)
   const [bubble, setBubble] = useState(false)
   const [configured, setConfigured] = useState<boolean | null>(null)
@@ -174,13 +174,13 @@ export default function AssistantPet({ user }: { user: User }) {
     setQuestion('')
     setComposerOpen(false)
     setHistoryOpen(false)
-    const action = getAssistantAction(text, pathname, user.role, tour)
+    const action = allowedAssistantAction(getAssistantAction(text, pathname, user.role, tour), user)
 
     if (!user.assistant_ai_enabled || configured === false) {
       setMessages((current) => [...current, {
         id: ++idRef.current,
         kind: 'assistant',
-        text: `${t(guidance.hintKey)} ${t('assistant.localOnlyAnswer')}`,
+        text: action ? `${t(guidance.hintKey)} ${t('assistant.localOnlyAnswer')}` : t('adminAccess.denied'),
         action,
       }])
       return
@@ -192,7 +192,7 @@ export default function AssistantPet({ user }: { user: User }) {
       const result = await askAssistant(text, pathname, locale)
       const resolvedAction = result.action_id === undefined
         ? action
-        : getAssistantActionById(result.action_id, pathname, user.role)
+        : allowedAssistantAction(getAssistantActionById(result.action_id, pathname, user.role), user)
       setMessages((current) => [...current, { id: ++idRef.current, kind: 'assistant', text: cleanAssistantText(result.answer), action: resolvedAction }])
     } catch {
       setConfigured(false)

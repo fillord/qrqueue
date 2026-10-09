@@ -24,7 +24,10 @@ async def create_org_user(
     full_name: str,
     role: UserRole,
     actor: User,
+    admin_modules: list[str] | None = None,
 ) -> User:
+    if admin_modules is not None and (actor.role != UserRole.superadmin or role != UserRole.org_admin):
+        raise HTTPException(status_code=422, detail="Modules apply only to organization administrators")
     existing = await db.execute(select(User).where(User.email == email))
     if existing.scalar_one_or_none() is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already in use")
@@ -36,6 +39,7 @@ async def create_org_user(
         role=role,
         organization_id=organization_id,
         is_active=True,
+        admin_modules=admin_modules if admin_modules is not None else ["attendance", "tv", "queues"],
     )
     db.add(user)
     await db.flush()
@@ -48,7 +52,8 @@ async def create_org_user(
         entity_type="user",
         entity_id=user.id,
         organization_id=organization_id,
-        payload=jsonable_encoder({"email": email, "full_name": full_name, "role": role}),
+        payload=jsonable_encoder({"email": email, "full_name": full_name, "role": role,
+                                  **({"admin_modules": user.admin_modules} if role == UserRole.org_admin else {})}),
     )
     return user
 
@@ -60,6 +65,14 @@ async def update_org_user(
     changes: dict,
     actor: User,
 ) -> User:
+    if "admin_modules" in changes:
+        if actor.role != UserRole.superadmin or changes.get("role", user.role) != UserRole.org_admin:
+            raise HTTPException(status_code=422, detail="Modules apply only to organization administrators")
+        if changes["admin_modules"] is None:
+            raise HTTPException(status_code=422, detail="admin_modules cannot be null")
+    if changes.get("role") == UserRole.org_admin and user.role != UserRole.org_admin:
+        # Promotion without an explicit grant must not inherit stale permissions.
+        changes.setdefault("admin_modules", [])
     if "email" in changes and changes["email"].lower() != user.email.lower():
         existing = await db.execute(select(User.id).where(User.email == changes["email"], User.id != user.id))
         if existing.scalar_one_or_none() is not None:
@@ -81,7 +94,7 @@ async def update_org_user(
     for field, value in changes.items():
         if field in ("password", "reset_totp"):
             continue
-        if field in ("role", "is_active", "email") and value != getattr(user, field):
+        if field in ("role", "is_active", "email", "admin_modules") and value != getattr(user, field):
             user.auth_version += 1
         setattr(user, field, value)
     await db.flush()

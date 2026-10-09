@@ -37,8 +37,8 @@ export default function SaUsersPage() {
   useEffect(() => { void load() }, [includeArchived])
   async function saveUser(values: UserFormValues) {
     try {
-      if (editing) await updateManagedUser(editing.id, { email: values.email, full_name: values.full_name, role: values.role, ...(values.password ? { password: values.password } : {}) })
-      else if (values.organization_id && values.password) await createManagedUser({ email: values.email, full_name: values.full_name, role: values.role, organization_id: values.organization_id, password: values.password })
+      if (editing) await updateManagedUser(editing.id, { email: values.email, full_name: values.full_name, role: values.role, ...(values.role === 'org_admin' ? { admin_modules: values.admin_modules } : {}), ...(values.password ? { password: values.password } : {}) })
+      else if (values.organization_id && values.password) await createManagedUser({ email: values.email, full_name: values.full_name, role: values.role, organization_id: values.organization_id, password: values.password, ...(values.role === 'org_admin' ? { admin_modules: values.admin_modules } : {}) })
       setEditing(null)
       setCreating(false)
     } catch (err) { push(apiErrorMessage(err, t)) }
@@ -91,10 +91,11 @@ export default function SaUsersPage() {
         { key: 'role', label: t('admin.users.columns.role'), value: (user) => t(`directory.roles.${user.role}`) },
       ]}>
       {(visible) => <table className="admin-table"><thead><tr>
-        <th>{t('admin.users.columns.fullName')}</th><th>{t('admin.users.columns.email')}</th><th>{t('admin.users.columns.role')}</th><th>{t('directory.organization')}</th><th>{t('directory.status')}</th><th />
+        <th>{t('admin.users.columns.fullName')}</th><th>{t('admin.users.columns.email')}</th><th>{t('admin.users.columns.role')}</th><th>{t('directory.organization')}</th><th>{t('adminAccess.title')}</th><th>{t('directory.status')}</th><th />
       </tr></thead><tbody>{visible.map((user) => <tr key={user.id}>
         <td>{user.full_name}</td><td>{user.email}</td><td>{t(`directory.roles.${user.role}`)}</td>
         <td>{user.organization_id ? <Link to={`/sa/organizations/${user.organization_id}`}>{user.organization_name}</Link> : t('directory.platform')}</td>
+        <td>{user.role === 'org_admin' ? (user.admin_modules ?? ['attendance', 'tv', 'queues']).map((module) => t(`adminAccess.${module}`)).join(' · ') || t('adminAccess.none') : '—'}</td>
         <td><StatusBadge tone={user.is_active && !user.deleted_at ? 'success' : 'neutral'} label={t(user.deleted_at ? 'crud.archived' : user.is_active ? 'admin.users.active' : 'admin.users.inactive')} /></td>
         <td className="admin-table__actions">{user.role !== 'superadmin' && (user.deleted_at ?
           <button type="button" onClick={() => void restoreUser(user)}>{t('crud.restore')}</button> : <>

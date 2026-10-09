@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, Integer, Text, text
-from sqlalchemy.dialects.postgresql import CITEXT, UUID
+from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, UUIDPkMixin
@@ -24,6 +24,10 @@ class User(UUIDPkMixin, Base):
     )
     totp_secret: Mapped[str | None] = mapped_column(Text, nullable=True)
     auth_version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    admin_modules: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, default=lambda: ["attendance", "tv", "queues"],
+        server_default=text("ARRAY['attendance','tv','queues']::text[]"),
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

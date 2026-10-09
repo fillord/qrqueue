@@ -57,6 +57,7 @@
 | organization_id | uuid null FK | null только у superadmin |
 | totp_secret | text null | 2FA, обязательна для superadmin и org_admin |
 | auth_version | integer | Входит в JWT; увеличивается при сбросе 2FA и отзывает прежние сессии/ожидающие коды |
+| admin_modules | text[] NOT NULL | Индивидуальные права org_admin: attendance/tv/queues; пустой массив — только профиль. Legacy/default: все три. Суперадмин не ограничивается; operator/registrar не используют поле |
 | is_active | bool | |
 | deleted_at | timestamptz null | Архивный пользователь не может войти; история сохраняется |
 | last_login_at | timestamptz null | |
@@ -301,7 +302,13 @@ Redis pub/sub, канал `queue:{queue_id}`. Бэкенд публикует с
 - всё из `/admin/*` с параметром `organization_id`
 - `GET /sa/audit-logs`, `GET /sa/analytics`
 
-**Права:** каждый роут проверяет роль и принадлежность к организации через одну зависимость `require_role(...)`. Любой доступ к сущности чужой организации — 404, не 403.
+**Права:** персональные роли проверяются `require_role(...)`, административные API — `current_admin` с централизованной классификацией ASGI path/method в `permissions.admin_api_modules`. Query-параметры не меняют права; неизвестная группа административных роутов закрыта до явной регистрации. Org_admin получает только свой `organization_id`. Любой доступ к сущности чужой организации — 404, не 403.
+
+Миграция `b6d8f0a2c4e7` добавляет `users.admin_modules` с полной legacy-конфигурацией и CHECK допустимых значений/отсутствия null-элементов. Суперадмин задаёт поле в POST/PATCH `/sa/organizations/{id}/admins` и `/sa/users`; сервис staff проверяет полномочия автора и конечную роль, изменения аудитируются. Пустой набор допустим, неизвестные/повторные значения и null отклоняются. Promotion без явного набора не наследует старые права. Изменение набора увеличивает `auth_version`, отзывая JWT и pending-TOTP; данные пользователя читаются из БД на каждом запросе. Downgrade запрещён: удаление ограничений молча расширило бы права; требуется отдельный план пересмотра доступов.
+
+`attendance` разрешает только `/attendance/admin/*`. `queues` — очереди, кабинеты, operator/registrar CRUD, очередь-отчёты, аналитика и queue-kiosks. `tv` — отделения/расписание, tv-media и все режимы tv-screens. Для tv-screens достаточно tv **или** queues, но при queues без tv список фильтруется по `display_mode=queue`; создание, обновление, удаление, отвязка и preview проверяют текущий и запрошенный режим. Параметры расписания/медиа в таких PATCH/POST запрещены. `/admin/tv-options` отдаёт только ID/названия активных очередей и ID/подписи/queue_id кабинетов своей организации для TV-only привязки.
+
+Shared GET organization позволяет читать существующие несекретные сведения для названия/часового пояса. PATCH organization, home, problems и общий audit требуют всех трёх модулей. Public/device endpoints и operator/registrar credentials независимы от прав конкретного администратора. Frontend `adminPermissions` фильтрует меню и защищает прямые маршруты, выбирает доступную главную/экран без прав; auth обновляется при фокусе, отказе доступа и раз в минуту. AI-каталог и действия встроенного помощника фильтруются по модулям. Автотест отдельно инвентаризирует все admin-маршруты, чтобы новая группа не осталась без проверки.
 
 **Rate limiting** (Redis): `/public/scan` — 10 запросов в минуту на IP (`CF-Connecting-IP` за Cloudflare), `/auth/login` — 5 в минуту на email, `/tv/pair` — 5 в минуту на IP.
 

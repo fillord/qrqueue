@@ -17,5 +17,5 @@ async def test_directory_is_superadmin_only_and_contains_no_secrets(client, make
     assert response.status_code == 200
     row = next(item for item in response.json() if item['id'] == str(staff.id))
     assert row['organization_name'] == 'Directory Clinic'
-    assert set(row) == {'id', 'email', 'full_name', 'role', 'organization_id', 'organization_name', 'is_active', 'totp_enabled', 'deleted_at'}
+    assert set(row) == {'id', 'email', 'full_name', 'role', 'organization_id', 'organization_name', 'is_active', 'totp_enabled', 'deleted_at', 'admin_modules'}
     assert next(item for item in response.json() if item['id'] == str(sa.id))['organization_id'] is None

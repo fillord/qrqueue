@@ -68,6 +68,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return current
   }, [])
 
+  useEffect(() => {
+    if (status !== 'authenticated' || user?.role !== 'org_admin') return
+    const refresh = () => { void finishLogin().catch(() => { /* 401 clears the session via the shared listener. */ }) }
+    window.addEventListener('focus', refresh)
+    window.addEventListener('api:permissions-changed', refresh)
+    const timer = window.setInterval(refresh, 60_000)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('api:permissions-changed', refresh)
+      window.clearInterval(timer)
+    }
+  }, [status, user?.role, finishLogin])
+
   const login = useCallback(
     async (email: string, password: string): Promise<LoginOutcome> => {
       const result = await apiLogin(email, password)

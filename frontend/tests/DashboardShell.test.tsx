@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+vi.mock('../src/app/AuthContext', () => ({ useAuth: () => ({ user: { role: 'org_admin', admin_modules: ['attendance', 'tv', 'queues'] } }) }))
 
 import i18n from '../src/app/i18n'
 import AdminLayout from '../src/pages/admin/AdminLayout'

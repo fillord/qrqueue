@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next'
 
 import type { AdminCreatePayload } from '../../api/superadmin'
 import Modal from '../../components/Modal'
+import AdminModuleFields from '../../components/AdminModuleFields'
+import type { AdminModule } from '../../api/types'
+import { ADMIN_MODULES } from '../../lib/adminPermissions'
 
 export default function AdminFormModal({
   onSubmit,
@@ -17,6 +20,7 @@ export default function AdminFormModal({
   const [password, setPassword] = useState('')
   const [fullName, setFullName] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [modules, setModules] = useState<AdminModule[]>([...ADMIN_MODULES])
 
   const canSubmit = email.trim() !== '' && password.length >= 8 && fullName.trim() !== ''
 
@@ -25,7 +29,7 @@ export default function AdminFormModal({
     if (!canSubmit) return
     setSubmitting(true)
     try {
-      await onSubmit({ email: email.trim(), password, full_name: fullName.trim() })
+      await onSubmit({ email: email.trim(), password, full_name: fullName.trim(), admin_modules: modules })
     } finally {
       setSubmitting(false)
     }
@@ -49,6 +53,7 @@ export default function AdminFormModal({
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required />
         </label>
 
+        <AdminModuleFields value={modules} onChange={setModules} disabled={submitting} />
         <div className="modal__actions">
           <button type="button" className="modal__cancel" onClick={onClose}>
             {t('admin.users.form.cancel')}

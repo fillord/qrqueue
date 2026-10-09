@@ -28,6 +28,7 @@ class TotpRequest(BaseModel):
 
 
 class UserOut(BaseModel):
+    admin_modules: list[str]
     id: uuid.UUID
     email: str
     full_name: str

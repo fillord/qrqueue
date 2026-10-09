@@ -4,6 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import type { UserRole } from '../api/types'
 import { useAuth } from './AuthContext'
 import { roleHome } from './roleHome'
+import { adminHome, adminPathAllowed } from '../lib/adminPermissions'
 
 export default function ProtectedRoute({ role, children }: { role: UserRole | UserRole[]; children: ReactNode }) {
   const { status, user } = useAuth()
@@ -23,6 +24,10 @@ export default function ProtectedRoute({ role, children }: { role: UserRole | Us
 
   if (Array.isArray(role) ? !role.includes(user.role) : user.role !== role) {
     return <Navigate to={roleHome(user.role)} replace />
+  }
+
+  if (!adminPathAllowed(user, location.pathname)) {
+    return <Navigate to={adminHome(user)} replace />
   }
 
   return <>{children}</>

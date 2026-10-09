@@ -7,6 +7,7 @@ import AdminAnalyticsPage from '../pages/admin/AdminAnalyticsPage'
 import AdminAuditLogPage from '../pages/admin/AdminAuditLogPage'
 import AdminCabinetsPage from '../pages/admin/AdminCabinetsPage'
 import AdminHomePage from '../pages/admin/AdminHomePage'
+import AdminAccessPage from '../pages/admin/AdminAccessPage'
 import AdminProblemsPage from '../pages/admin/AdminProblemsPage'
 import AdminDailyReportPage from '../pages/admin/AdminDailyReportPage'
 import AdminLayout from '../pages/admin/AdminLayout'
@@ -96,6 +97,7 @@ export default function AppRouter() {
           }
         >
           <Route index element={<AdminHomePage />} />
+          <Route path="access" element={<AdminAccessPage />} />
           <Route path="problems" element={<AdminProblemsPage />} />
           <Route path="daily-report" element={<AdminDailyReportPage />} />
           <Route path="analytics" element={<AdminAnalyticsPage />} />

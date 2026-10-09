@@ -6,7 +6,8 @@ from fastapi import APIRouter, Depends
 from redis.asyncio import Redis
 
 from app.api.deps import current_user
-from app.assistant_catalog import action_allowed, catalog_text
+from app.assistant_catalog import action_allowed, catalog_text, capabilities_for_role
+from app.permissions import admin_page_allowed
 from app.config import settings
 from app.models.user import User
 from app.redis import get_redis
@@ -110,7 +111,7 @@ async def assistant_chat(
         f"Reply in {LANGUAGE_NAMES[payload.locale]}. "
         f"Exact interface labels in that language: {INTERFACE_NAMES[payload.locale]}. "
         f"User role: {user.role.value}. Current route: {payload.path}. "
-        f"Question: {payload.message}\n\n{catalog_text(user.role.value)}"
+        f"Question: {payload.message}\n\n{catalog_text(user.role.value, user)}"
     )
     body = {
         "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
@@ -134,6 +135,9 @@ async def assistant_chat(
         parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
         raw_answer = "\n".join(part.get("text", "") for part in parts if part.get("text")).strip()
         answer, action_id = _parse_model_answer(raw_answer, user.role.value)
+        capability = next((item for item in capabilities_for_role(user.role.value) if item.id == action_id), None)
+        if capability and not admin_page_allowed(user, capability.route):
+            action_id = None
         if not answer:
             raise ValueError("empty assistant answer")
         return AssistantAnswer(answer=answer, action_id=action_id)

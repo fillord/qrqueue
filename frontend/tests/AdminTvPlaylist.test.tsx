@@ -3,18 +3,22 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import i18n from '../src/app/i18n'
 import type { TvScreen } from '../src/api/types'
-import { createTvScreen, getAdminCabinets, getAdminQueues, getTvScreens, unpairTvScreen, updateTvScreen } from '../src/api/admin'
+import { createTvScreen, getAdminCabinets, getAdminQueues, getTvScreens, getTvOptions, unpairTvScreen, updateTvScreen } from '../src/api/admin'
 import { listDepartments, listMedia } from '../src/api/signage'
 import AdminTvScreensPage from '../src/pages/admin/AdminTvScreensPage'
+import { useAuth } from '../src/app/AuthContext'
+vi.mock('../src/app/AuthContext', () => ({ useAuth: vi.fn() }))
 
 vi.mock('../src/api/admin', () => ({
   createTvScreen: vi.fn(), deleteTvScreen: vi.fn(), getAdminCabinets: vi.fn(), getAdminQueues: vi.fn(),
-  getTvScreens: vi.fn(), unpairTvScreen: vi.fn(), updateTvScreen: vi.fn(),
+  getTvScreens: vi.fn(), getTvOptions: vi.fn(), unpairTvScreen: vi.fn(), updateTvScreen: vi.fn(),
 }))
 vi.mock('../src/api/signage', () => ({ listDepartments: vi.fn(), listMedia: vi.fn() }))
 
 afterEach(cleanup)
 beforeEach(async () => {
+  vi.clearAllMocks()
+  vi.mocked(useAuth).mockReturnValue({ user: { role: 'org_admin', admin_modules: ['attendance', 'tv', 'queues'] } } as ReturnType<typeof useAuth>)
   await i18n.changeLanguage('en')
   const tv: TvScreen = {
     id: 'screen-1', organization_id: 'org-1', queue_id: null, name: 'Lobby media',
@@ -35,6 +39,32 @@ beforeEach(async () => {
     Object.assign(tv, changes)
     return { ...tv }
   })
+})
+
+it('queue-only admin loads no schedules or media and can create only queue boards', async () => {
+  vi.mocked(useAuth).mockReturnValue({ user: { role: 'org_admin', admin_modules: ['queues'] } } as ReturnType<typeof useAuth>)
+  vi.mocked(getTvScreens).mockResolvedValue([])
+  render(<AdminTvScreensPage />)
+  await screen.findByText(i18n.t('adminTv.empty'))
+  expect(listDepartments).not.toHaveBeenCalled()
+  expect(listMedia).not.toHaveBeenCalled()
+  expect(screen.queryByRole('option', { name: i18n.t('signage.modeSchedule') })).toBeNull()
+  expect(screen.queryByRole('option', { name: i18n.t('signage.modeMedia') })).toBeNull()
+  expect(screen.getByRole('option', { name: i18n.t('signage.modeQueue') })).toBeTruthy()
+})
+
+it('TV-only admin attaches queues through the minimal catalog without loading queue settings', async () => {
+  vi.mocked(useAuth).mockReturnValue({ user: { role: 'org_admin', admin_modules: ['tv'] } } as ReturnType<typeof useAuth>)
+  vi.mocked(getTvOptions).mockResolvedValue({ queues: [{ id: 'queue-1', name: 'Therapy' }], cabinets: [] })
+  vi.mocked(getTvScreens).mockResolvedValue([])
+  render(<AdminTvScreensPage />)
+  await screen.findByRole('option', { name: 'Therapy' })
+  expect(getAdminQueues).not.toHaveBeenCalled()
+  expect(getAdminCabinets).not.toHaveBeenCalled()
+  expect(getTvOptions).toHaveBeenCalled()
+  expect(screen.getByRole('option', { name: i18n.t('signage.modeSchedule') })).toBeTruthy()
+  fireEvent.click(screen.getByRole('radio', { name: i18n.t('adminTv.queueBoard.selectedQueues') }))
+  expect(screen.getByRole('checkbox', { name: 'Therapy' })).toBeTruthy()
 })
 
 it('lets an admin select several queues and cabinets for a hall display', async () => {

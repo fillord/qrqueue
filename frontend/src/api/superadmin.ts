@@ -1,5 +1,5 @@
 import { apiDelete, apiGet, apiPatch, apiPost } from './client'
-import type { Analytics, AuditLogPage, Organization, StaffUser } from './types'
+import type { AdminModule, Analytics, AuditLogPage, Organization, StaffUser } from './types'
 import type { AuditLogQuery } from './admin'
 
 export function getOrganizations(includeArchived = false): Promise<Organization[]> {
@@ -43,6 +43,7 @@ export function listOrgAdmins(organizationId: string): Promise<StaffUser[]> {
 }
 
 export interface AdminCreatePayload {
+  admin_modules?: AdminModule[]
   email: string
   password: string
   full_name: string
@@ -68,7 +69,7 @@ export function resetOrgAdminTotp(organizationId: string, adminId: string): Prom
   })
 }
 
-export function updateOrgAdmin(organizationId: string, adminId: string, payload: { email?: string; full_name?: string; password?: string }): Promise<StaffUser> {
+export function updateOrgAdmin(organizationId: string, adminId: string, payload: { email?: string; full_name?: string; password?: string; admin_modules?: AdminModule[] }): Promise<StaffUser> {
   return apiPatch<StaffUser>(`/api/sa/organizations/${organizationId}/admins/${adminId}`, payload)
 }
 
@@ -105,8 +106,8 @@ export interface UserDirectoryEntry extends Omit<StaffUser, 'organization_id'> {
 }
 
 export type ManagedUserRole = 'org_admin' | 'operator' | 'registrar'
-export interface ManagedUserCreate { email: string; password: string; full_name: string; role: ManagedUserRole; organization_id: string }
-export interface ManagedUserUpdate { email?: string; password?: string; full_name?: string; role?: ManagedUserRole; is_active?: boolean; reset_totp?: boolean }
+export interface ManagedUserCreate { email: string; password: string; full_name: string; role: ManagedUserRole; organization_id: string; admin_modules?: AdminModule[] }
+export interface ManagedUserUpdate { email?: string; password?: string; full_name?: string; role?: ManagedUserRole; is_active?: boolean; reset_totp?: boolean; admin_modules?: AdminModule[] }
 
 export function listAllUsers(includeArchived = false): Promise<UserDirectoryEntry[]> {
   return apiGet<UserDirectoryEntry[]>(`/api/sa/users${includeArchived ? '?include_archived=true' : ''}`)

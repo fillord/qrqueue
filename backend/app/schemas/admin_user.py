@@ -3,7 +3,8 @@ from datetime import datetime
 from app.schemas.validation import Name, Password, PatchModel
 import uuid
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
+from app.schemas.permissions import AdminModules
 
 from app.models.enums import UserRole
 from typing import Literal
@@ -13,9 +14,11 @@ class AdminCreate(BaseModel):
     email: EmailStr
     password: Password
     full_name: Name
+    admin_modules: AdminModules = Field(default_factory=lambda: ["attendance", "tv", "queues"])
 
 
 class AdminUpdate(PatchModel):
+    admin_modules: AdminModules | None = None
     email: EmailStr | None = None
     full_name: Name | None = None
     password: Password | None = None
@@ -24,6 +27,7 @@ class AdminUpdate(PatchModel):
 
 
 class UserCreate(BaseModel):
+    admin_modules: AdminModules = Field(default_factory=lambda: ["attendance", "tv", "queues"])
     email: EmailStr
     password: Password
     full_name: Name
@@ -32,6 +36,7 @@ class UserCreate(BaseModel):
 
 
 class UserUpdate(PatchModel):
+    admin_modules: AdminModules | None = None
     email: EmailStr | None = None
     full_name: Name | None = None
     password: Password | None = None
@@ -41,6 +46,7 @@ class UserUpdate(PatchModel):
 
 
 class AdminOut(BaseModel):
+    admin_modules: list[str]
     id: uuid.UUID
     email: str
     full_name: str
@@ -54,6 +60,7 @@ class AdminOut(BaseModel):
 
 
 class UserDirectoryOut(BaseModel):
+    admin_modules: list[str]
     id: uuid.UUID
     email: str
     full_name: str

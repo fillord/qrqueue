@@ -17,6 +17,7 @@ from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.tv_screen import TVScreen
 from app.models.user import User
+from app.permissions import has_module
 from app.schemas.analytics import AnalyticsOut
 from app.schemas.admin_home import AdminHomeOut
 from app.schemas.admin_operations import AdminProblemsOut, DailyReportOut
@@ -521,6 +522,30 @@ async def restore_staff_route(
 # --- tv-screens ---------------------------------------------------------
 
 
+def _require_screen_access(actor: User, mode: str, payload=None) -> None:
+    if has_module(actor, "tv"):
+        return
+    if mode != "queue" or (payload is not None and payload.display_mode not in (None, "queue")):
+        raise HTTPException(status_code=403, detail={"code": "module_access_denied"})
+    if payload is not None and payload.model_fields_set & {
+        "ads_enabled", "media_playlist_mode", "selected_media_ids",
+        "department_selection_mode", "selected_department_ids", "slide_seconds",
+    }:
+        raise HTTPException(status_code=403, detail={"code": "module_access_denied"})
+
+
+@router.get("/tv-options")
+async def tv_options_route(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
+                           organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+    # TV-only admins need labels for attachments, not queue settings/staff/reports.
+    queues = (await db.scalars(select(Queue).where(Queue.organization_id == organization_id,
+        Queue.deleted_at.is_(None), Queue.is_active.is_(True)).order_by(Queue.name))).all()
+    cabinets = (await db.scalars(select(Cabinet).where(Cabinet.organization_id == organization_id,
+        Cabinet.deleted_at.is_(None), Cabinet.is_active.is_(True)).order_by(Cabinet.label))).all()
+    return {"queues": [{"id": q.id, "name": q.name} for q in queues],
+            "cabinets": [{"id": c.id, "label": c.label, "queue_id": c.queue_id} for c in cabinets]}
+
+
 @router.post("/tv-screens", response_model=TVScreenOut, status_code=status.HTTP_201_CREATED)
 async def create_tv_screen_route(
     payload: TVScreenCreate,
@@ -528,6 +553,7 @@ async def create_tv_screen_route(
     actor: User = Depends(current_admin),
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> TVScreen:
+    _require_screen_access(actor, payload.display_mode, payload)
     org = await _get_organization(db, organization_id)
     if payload.queue_id is not None:
         queue = await db.get(Queue, payload.queue_id)
@@ -544,9 +570,10 @@ async def list_tv_screens_route(
     actor: User = Depends(current_admin),
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> list[TVScreen]:
-    result = await db.execute(
-        select(TVScreen).where(TVScreen.organization_id == organization_id).order_by(TVScreen.name)
-    )
+    statement = select(TVScreen).where(TVScreen.organization_id == organization_id)
+    if not has_module(actor, "tv"):
+        statement = statement.where(TVScreen.display_mode == "queue")
+    result = await db.execute(statement.order_by(TVScreen.name))
     return list(result.scalars().all())
 
 
@@ -558,6 +585,7 @@ async def preview_tv_screen_route(
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> dict:
     screen = await get_in_org_or_404(db, TVScreen, screen_id, organization_id)
+    _require_screen_access(actor, screen.display_mode)
     return await build_tv_state(db, screen)
 
 
@@ -569,6 +597,7 @@ async def delete_tv_screen_route(
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> None:
     screen = await get_in_org_or_404(db, TVScreen, screen_id, organization_id)
+    _require_screen_access(actor, screen.display_mode)
     await delete_tv_screen(db, screen, actor)
     await db.commit()
 
@@ -581,6 +610,7 @@ async def unpair_tv_screen_route(
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> TVScreen:
     screen = await get_in_org_or_404(db, TVScreen, screen_id, organization_id)
+    _require_screen_access(actor, screen.display_mode)
     await unpair_tv_screen(db, screen, actor)
     await db.commit()
     return screen
@@ -645,6 +675,7 @@ async def update_tv_screen_route(
 ):
     from app.services.tv_screens import update_tv_screen
     screen = await get_in_org_or_404(db, TVScreen, screen_id, organization_id)
+    _require_screen_access(actor, screen.display_mode, payload)
     await update_tv_screen(db, screen, payload, actor)
     await db.commit()
     return screen

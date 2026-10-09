@@ -1,73 +1,55 @@
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router-dom'
-
+import { useAuth } from '../../app/AuthContext'
+import { adminPathAllowed } from '../../lib/adminPermissions'
 import DashboardShell from '../../components/DashboardShell'
+
+const groups = [
+  ['admin.nav.attendance', [
+    ['/admin/attendance', 'admin.nav.attendanceSummary'],
+    ['/admin/attendance/departments', 'attendanceDirectory.title'],
+    ['/admin/attendance/calendar', 'workforce.calendar'],
+    ['/admin/attendance/timesheet', 'workforce.timesheet'],
+    ['/admin/attendance/employees', 'admin.nav.attendanceEmployees'],
+    ['/admin/attendance/events', 'admin.nav.attendanceEvents'],
+    ['/admin/attendance/settings', 'admin.nav.attendanceSettings'],
+  ]],
+  ['admin.nav.groups.work', [
+    ['/admin/problems', 'admin.nav.problems'], ['/admin/queues', 'admin.nav.queues'],
+    ['/admin/queue-kiosks', 'queueKiosk.title'], ['/admin/cabinets', 'admin.nav.cabinets'],
+    ['/admin/users', 'admin.nav.staff'],
+  ]],
+  ['admin.nav.groups.screens', [
+    ['/admin/tv-screens', 'admin.nav.tvScreens'], ['/admin/signage', 'admin.nav.signage'],
+  ]],
+  ['admin.nav.groups.reports', [
+    ['/admin/daily-report', 'admin.nav.dailyReport'], ['/admin/analytics', 'admin.nav.analytics'],
+    ['/admin/audit-logs', 'admin.nav.auditLogs'],
+  ]],
+  ['admin.nav.groups.settings', [['/admin/organization', 'admin.nav.organization']]],
+] as const
 
 function linkClass({ isActive }: { isActive: boolean }): string {
   return isActive ? 'admin-layout__link admin-layout__link--active' : 'admin-layout__link'
 }
 
-// Shared sidebar for /admin/*.
 export default function AdminLayout() {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-
-  return (
-    <DashboardShell>
-        <NavLink to="/admin" end className={linkClass}>{t('admin.nav.home')}</NavLink>
-        <details className="admin-layout__nav-group" open={pathname.startsWith('/admin/attendance')}>
-          <summary className="admin-layout__nav-heading">{t('admin.nav.attendance')}</summary>
-          <div className="admin-layout__nav-items">
-            <NavLink to="/admin/attendance" end className={linkClass}>{t('admin.nav.attendanceSummary')}</NavLink>
-            <NavLink to="/admin/attendance/departments" className={linkClass}>{t('attendanceDirectory.title')}</NavLink>
-            <NavLink to="/admin/attendance/calendar" className={linkClass}>{t('workforce.calendar')}</NavLink>
-            <NavLink to="/admin/attendance/timesheet" className={linkClass}>{t('workforce.timesheet')}</NavLink>
-            <NavLink to="/admin/attendance/employees" className={linkClass}>{t('admin.nav.attendanceEmployees')}</NavLink>
-            <NavLink to="/admin/attendance/events" className={linkClass}>{t('admin.nav.attendanceEvents')}</NavLink>
-            <NavLink to="/admin/attendance/settings" className={linkClass}>{t('admin.nav.attendanceSettings')}</NavLink>
-          </div>
-        </details>
-        <details className="admin-layout__nav-group" open={pathname === '/admin' || /^\/admin\/(problems|queues|queue-kiosks|cabinets|users)(\/|$)/.test(pathname)}>
-          <summary className="admin-layout__nav-heading">{t('admin.nav.groups.work')}</summary>
-          <div className="admin-layout__nav-items">
-          <NavLink to="/admin/problems" className={linkClass}>{t('admin.nav.problems')}</NavLink>
-          <NavLink to="/admin/queues" className={linkClass}>
-            {t('admin.nav.queues')}
-          </NavLink>
-          <NavLink to="/admin/queue-kiosks" className={linkClass}>{t('queueKiosk.title')}</NavLink>
-          <NavLink to="/admin/cabinets" className={linkClass}>
-            {t('admin.nav.cabinets')}
-          </NavLink>
-          <NavLink to="/admin/users" className={linkClass}>
-            {t('admin.nav.staff')}
-          </NavLink>
-          </div>
-        </details>
-        <details className="admin-layout__nav-group" open={/^\/admin\/(tv-screens|signage)(\/|$)/.test(pathname)}>
-          <summary className="admin-layout__nav-heading">{t('admin.nav.groups.screens')}</summary>
-          <div className="admin-layout__nav-items">
-          <NavLink to="/admin/tv-screens" className={linkClass}>
-            {t('admin.nav.tvScreens')}
-          </NavLink>
-          <NavLink to="/admin/signage" className={linkClass}>
-            {t('admin.nav.signage')}
-          </NavLink>
-          </div>
-        </details>
-        <details className="admin-layout__nav-group" open={/^\/admin\/(daily-report|analytics|audit-logs)(\/|$)/.test(pathname)}>
-          <summary className="admin-layout__nav-heading">{t('admin.nav.groups.reports')}</summary>
-          <div className="admin-layout__nav-items">
-          <NavLink to="/admin/daily-report" className={linkClass}>{t('admin.nav.dailyReport')}</NavLink>
-          <NavLink to="/admin/analytics" className={linkClass}>{t('admin.nav.analytics')}</NavLink>
-          <NavLink to="/admin/audit-logs" className={linkClass}>{t('admin.nav.auditLogs')}</NavLink>
-          </div>
-        </details>
-        <details className="admin-layout__nav-group" open={pathname.startsWith('/admin/organization')}>
-          <summary className="admin-layout__nav-heading">{t('admin.nav.groups.settings')}</summary>
-          <div className="admin-layout__nav-items">
-          <NavLink to="/admin/organization" className={linkClass}>{t('admin.nav.organization')}</NavLink>
-          </div>
-        </details>
-    </DashboardShell>
-  )
+  const { user } = useAuth()
+  if (!user) return null
+  return <DashboardShell>
+    {adminPathAllowed(user, '/admin') && <NavLink to="/admin" end className={linkClass}>{t('admin.nav.home')}</NavLink>}
+    {groups.map(([title, links]) => {
+      const visible = links.filter(([path]) => adminPathAllowed(user, path))
+      if (!visible.length) return null
+      return <details key={title} className="admin-layout__nav-group"
+        open={visible.some(([path]) => pathname === path || pathname.startsWith(path + '/'))}>
+        <summary className="admin-layout__nav-heading">{t(title)}</summary>
+        <div className="admin-layout__nav-items">{visible.map(([path, label]) =>
+          <NavLink key={path} to={path} end={path === '/admin/attendance'} className={linkClass}>{t(label)}</NavLink>
+        )}</div>
+      </details>
+    })}
+  </DashboardShell>
 }

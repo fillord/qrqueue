@@ -134,6 +134,7 @@ async def create_admin_route(
         full_name=payload.full_name,
         role=UserRole.org_admin,
         actor=actor,
+        admin_modules=payload.admin_modules,
     )
     await db.commit()
     return user
@@ -276,7 +277,7 @@ async def list_user_directory(
         {"id": user.id, "email": user.email, "full_name": user.full_name,
          "role": user.role, "organization_id": user.organization_id,
          "organization_name": organization_name, "is_active": user.is_active,
-         "totp_enabled": user.totp_enabled, "deleted_at": user.deleted_at}
+         "totp_enabled": user.totp_enabled, "deleted_at": user.deleted_at, "admin_modules": user.admin_modules}
         for user, organization_name in rows
     ]
 
@@ -286,7 +287,7 @@ async def _user_directory_row(db: AsyncSession, user: User) -> dict:
     return {"id": user.id, "email": user.email, "full_name": user.full_name,
             "role": user.role, "organization_id": user.organization_id,
             "organization_name": org.name if org else None, "is_active": user.is_active,
-            "totp_enabled": user.totp_enabled, "deleted_at": user.deleted_at}
+            "totp_enabled": user.totp_enabled, "deleted_at": user.deleted_at, "admin_modules": user.admin_modules}
 
 
 @router.post("/users", response_model=UserDirectoryOut, status_code=status.HTTP_201_CREATED)
@@ -298,7 +299,8 @@ async def create_user_route(
     await _get_org_or_404(db, payload.organization_id)
     user = await create_org_user(db, organization_id=payload.organization_id, email=payload.email,
                                  password=payload.password, full_name=payload.full_name,
-                                 role=payload.role, actor=actor)
+                                 role=payload.role, actor=actor,
+                                 admin_modules=payload.admin_modules if payload.role == UserRole.org_admin or "admin_modules" in payload.model_fields_set else None)
     await db.commit()
     return await _user_directory_row(db, user)
 

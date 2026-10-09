@@ -62,6 +62,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (response.status === 401 && !new Headers(init?.headers).has('X-Queue-Kiosk-Token')) {
       window.dispatchEvent(new Event('api:unauthorized'))
     }
+    if (response.status === 403 && code === 'module_access_denied') {
+      window.dispatchEvent(new Event('api:permissions-changed'))
+    }
     throw new ApiError(response.status, code, ticketId, row, { lastKind, retryAt, employeeName })
   }
 

@@ -97,10 +97,18 @@ def capabilities_for_role(role: str) -> tuple[AssistantCapability, ...]:
     return tuple(item for item in CAPABILITIES if role in item.roles)
 
 
-def catalog_text(role: str) -> str:
+def catalog_text(role: str, user=None) -> str:
+    from app.permissions import admin_page_allowed, full_admin, has_module
     lines = ["КАРТА OMNIBOOK ДЛЯ ТЕКУЩЕЙ РОЛИ. Выбери action_id только из этого списка:"]
     for item in capabilities_for_role(role):
+        if user is not None and not admin_page_allowed(user, item.route):
+            continue
         lines.append(f"- {item.id} | {item.route} | {item.label}: {item.instructions}")
+    if user is not None and role == "org_admin" and not full_admin(user):
+        lines.append("Доступны только перечисленные разделы; за остальными правами обратитесь к суперадмину.")
+        if has_module(user, "queues") and not has_module(user, "tv"):
+            lines.append("ТВ: только табло очереди, без расписания отделений, роликов и рекламы.")
+        return "\n".join(lines)
     return "\n".join(lines) + "\n\n" + SITE_REFERENCE
 
 

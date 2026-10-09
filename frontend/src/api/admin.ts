@@ -30,6 +30,14 @@ export function getTvScreens(organizationId?: string): Promise<TvScreen[]> {
   return apiGet<TvScreen[]>(`/api/admin/tv-screens${orgSuffix(organizationId)}`)
 }
 
+export interface TvOptions {
+  queues: Pick<AdminQueue, 'id' | 'name'>[]
+  cabinets: Pick<Cabinet, 'id' | 'label' | 'queue_id'>[]
+}
+export function getTvOptions(organizationId?: string): Promise<TvOptions> {
+  return apiGet<TvOptions>(`/api/admin/tv-options${orgSuffix(organizationId)}`)
+}
+
 export function getTvScreenPreview(id: string, organizationId?: string): Promise<TvState> {
   return apiGet<TvState>(`/api/admin/tv-screens/${id}/preview${orgSuffix(organizationId)}`)
 }

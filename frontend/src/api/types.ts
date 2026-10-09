@@ -58,6 +58,7 @@ export interface DailyReportData {
 export type CabinetStatus = 'free' | 'busy' | 'paused' | 'offline'
 
 export type UserRole = 'superadmin' | 'org_admin' | 'operator' | 'registrar'
+export type AdminModule = 'attendance' | 'tv' | 'queues'
 
 export interface TicketSummary {
   id: string
@@ -99,6 +100,7 @@ export interface ScanOptions {
 }
 
 export interface User {
+  admin_modules?: AdminModule[]
   id: string
   email: string
   full_name: string
@@ -182,6 +184,7 @@ export interface ScheduleEntryWithId extends ScheduleEntry {
 }
 
 export interface StaffUser {
+  admin_modules?: AdminModule[]
   id: string
   email: string
   full_name: string

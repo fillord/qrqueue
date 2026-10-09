@@ -3382,3 +3382,10 @@ textarea:focus {
   .admin-report__totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .admin-report__totals > div { border-bottom: 1px solid var(--color-border); }
 }
+/* Module grants follow the existing compact admin form style. */
+.admin-module-fields { min-width: 0; border: 1px solid #c7dcd1; border-radius: 12px; padding: 16px; }
+.admin-module-fields legend { font-weight: 700; padding: 0 6px; }
+.admin-module-fields p { margin: 0 0 12px; }
+.admin-module-fields label { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+.admin-module-fields input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; margin: 2px 0 0; }
+.admin-module-fields small { display: block; margin-top: 12px; line-height: 1.45; }

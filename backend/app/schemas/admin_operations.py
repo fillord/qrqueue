@@ -21,6 +21,7 @@ class AdminProblemsOut(BaseModel):
 
 
 class DailyQueueStat(BaseModel):
+    expired_count: int = 0
     queue_id: uuid.UUID
     name: str
     issued_count: int
@@ -38,6 +39,7 @@ class DailyOperatorStat(BaseModel):
 
 
 class DailyReportOut(BaseModel):
+    expired_count: int = 0
     day: date
     organization_name: str
     timezone: str

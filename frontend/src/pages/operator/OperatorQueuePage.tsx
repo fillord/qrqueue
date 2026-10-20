@@ -30,6 +30,7 @@ const KNOWN_ACTION_ERRORS = [
   'cabinet_busy',
   'queue_empty',
   'invalid_transition',
+  'ticket_expired',
   'cabinet_has_no_queue',
   'active_ticket',
   'cabinet_not_paused',

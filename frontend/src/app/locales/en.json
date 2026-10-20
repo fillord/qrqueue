@@ -159,6 +159,7 @@
       "paused": "Intake is temporarily paused",
       "closed": "This queue is closed"
     },
+    "expiredHint": "This ticket is no longer valid. Get a new ticket for your next visit.",
     "calledAt": "You're being called! Please come to \"{{label}}\".",
     "servingAt": "You're being served. Counter: \"{{label}}\".",
     "status": {
@@ -169,7 +170,8 @@
       "served": "Service complete. Thank you!",
       "no_show": "You missed your call",
       "left": "You've left the queue",
-      "transferred": "Your ticket was transferred to another queue"
+      "transferred": "Your ticket was transferred to another queue",
+      "expired": "The working day has ended. This ticket is closed."
     },
     "notFound": {
       "message": "Ticket not found.",
@@ -411,6 +413,7 @@
         "served_count": "Served",
         "no_show_count": "No-shows",
         "left_count": "Left",
+        "expired_count": "Expired at day end",
         "active_count": "Still active"
       },
       "averages": "Average wait: {{wait}} min · average service: {{service}} min",
@@ -426,6 +429,7 @@
         "served_count": "Served",
         "no_show_count": "No-shows",
         "left_count": "Left",
+        "expired_count": "Expired at day end",
         "active_count": "Active",
         "avg_wait": "Wait, min"
       },
@@ -580,7 +584,8 @@
           "finished": "Service completed",
           "transferred": "Ticket transferred to another queue",
           "left": "Visitor left",
-          "rated": "Service rating received"
+          "rated": "Service rating received",
+          "expired": "Ticket expired at the end of the working day"
         },
         "queue": {
           "created": "Queue created",
@@ -948,6 +953,7 @@
       "cabinet_busy": "This counter is already busy.",
       "queue_empty": "There's no one in the queue.",
       "invalid_transition": "The ticket's status already changed — the screen will refresh.",
+      "ticket_expired": "This ticket's working day has ended. A new ticket is required.",
       "cabinet_has_no_queue": "This counter isn't linked to a queue.",
       "active_ticket": "Can't pause — a ticket is being served right now.",
       "cabinet_not_paused": "This counter isn't paused.",

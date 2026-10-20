@@ -62,9 +62,10 @@ async def get_analytics(
         func.count().filter(Ticket.status == TicketStatus.served),
         func.count().filter(Ticket.status == TicketStatus.no_show),
         func.count().filter(Ticket.status == TicketStatus.left),
+        func.count().filter(Ticket.status == TicketStatus.expired),
     ).where(*conditions)
     summary = (await db.execute(summary_stmt)).one()
-    avg_wait, avg_serving, avg_rating, ratings_count, served_count, no_show_count, left_count = summary
+    avg_wait, avg_serving, avg_rating, ratings_count, served_count, no_show_count, left_count, expired_count = summary
 
     left_queue_total = served_count + no_show_count + left_count
     no_show_rate = (no_show_count / left_queue_total) if left_queue_total > 0 else None
@@ -124,6 +125,7 @@ async def get_analytics(
         "served_count": served_count,
         "no_show_count": no_show_count,
         "left_count": left_count,
+        "expired_count": expired_count,
         "by_operator": by_operator,
         "peaks_by_hour": peaks_by_hour,
         "peaks_by_weekday": peaks_by_weekday,

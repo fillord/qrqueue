@@ -22,6 +22,7 @@ class WeekdayPeakOut(BaseModel):
 
 
 class AnalyticsOut(BaseModel):
+    expired_count: int = 0
     date_from: date
     date_to: date
     avg_wait_seconds: int | None

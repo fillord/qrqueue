@@ -7,6 +7,7 @@ export type TicketStatus =
   | 'no_show'
   | 'left'
   | 'transferred'
+  | 'expired'
 
 export type QueueStatus = 'open' | 'paused' | 'closed'
 
@@ -38,6 +39,7 @@ export interface AdminProblemsData {
 }
 
 export interface DailyReportData {
+  expired_count?: number
   day: string
   organization_name: string
   timezone: string
@@ -49,6 +51,7 @@ export interface DailyReportData {
   avg_wait_seconds: number | null
   avg_serving_seconds: number | null
   by_queue: {
+    expired_count?: number
     queue_id: string; name: string; issued_count: number; served_count: number
     no_show_count: number; left_count: number; active_count: number; avg_wait_seconds: number | null
   }[]

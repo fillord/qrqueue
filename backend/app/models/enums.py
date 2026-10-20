@@ -42,6 +42,7 @@ class TicketStatus(str, enum.Enum):
     no_show = "no_show"
     left = "left"
     transferred = "transferred"
+    expired = "expired"
 
 
 class TicketSource(str, enum.Enum):

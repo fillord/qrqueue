@@ -44,8 +44,8 @@ export default function AdminDailyReportPage() {
     {loading ? <div className="spinner" aria-hidden="true" /> : data && !error && <>
       <p className="admin-report__timezone">{t('admin.report.timezone', { timezone: data.timezone })}</p>
       <div className="admin-report__totals">
-        {(['issued_count', 'served_count', 'no_show_count', 'left_count', 'active_count'] as const).map((key) => <div key={key}>
-          <strong>{data[key]}</strong><span>{t(`admin.report.metrics.${key}`)}</span>
+        {(['issued_count', 'served_count', 'no_show_count', 'left_count', 'expired_count', 'active_count'] as const).map((key) => <div key={key}>
+          <strong>{data[key] ?? 0}</strong><span>{t(`admin.report.metrics.${key}`)}</span>
         </div>)}
       </div>
       <p className="admin-report__averages">{t('admin.report.averages', { wait: minutes(data.avg_wait_seconds), service: minutes(data.avg_serving_seconds) })}</p>
@@ -53,9 +53,9 @@ export default function AdminDailyReportPage() {
         <h2>{t('admin.report.queuesTitle')}</h2>
         {data.by_queue.length === 0 ? <p className="admin-page__empty">{t('admin.report.empty')}</p> : <div className="dashboard-table-scroll" role="region" aria-label={t('admin.report.queuesTitle')} tabIndex={0}>
           <table className="admin-table admin-report__table"><thead><tr>
-            {(['queue', 'issued_count', 'served_count', 'no_show_count', 'left_count', 'active_count', 'avg_wait'] as const).map((key) => <th key={key}>{t(`admin.report.columns.${key}`)}</th>)}
+            {(['queue', 'issued_count', 'served_count', 'no_show_count', 'left_count', 'expired_count', 'active_count', 'avg_wait'] as const).map((key) => <th key={key}>{t(`admin.report.columns.${key}`)}</th>)}
           </tr></thead><tbody>{data.by_queue.map((row) => <tr key={row.queue_id}>
-            <td>{row.name}</td><td>{row.issued_count}</td><td>{row.served_count}</td><td>{row.no_show_count}</td><td>{row.left_count}</td><td>{row.active_count}</td><td>{minutes(row.avg_wait_seconds)}</td>
+            <td>{row.name}</td><td>{row.issued_count}</td><td>{row.served_count}</td><td>{row.no_show_count}</td><td>{row.left_count}</td><td>{row.expired_count ?? 0}</td><td>{row.active_count}</td><td>{minutes(row.avg_wait_seconds)}</td>
           </tr>)}</tbody></table>
         </div>}
       </section>

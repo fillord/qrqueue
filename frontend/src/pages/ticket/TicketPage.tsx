@@ -158,6 +158,10 @@ function StatusBlock({
 }) {
   const { t } = useTranslation()
 
+  if (ticket.status === 'expired') {
+    return <p className="ticket-pass__help">{t('ticket.expiredHint')}</p>
+  }
+
   if (ticket.status === 'waiting') {
     return (
       <section className="ticket-pass__details" aria-label={t('ticket.pass.details')}>

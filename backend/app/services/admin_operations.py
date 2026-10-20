@@ -86,6 +86,7 @@ async def get_daily_report(db: AsyncSession, organization: Organization, day: da
             func.count().filter(Ticket.status == TicketStatus.served),
             func.count().filter(Ticket.status == TicketStatus.no_show),
             func.count().filter(Ticket.status == TicketStatus.left),
+            func.count().filter(Ticket.status == TicketStatus.expired),
             func.count().filter(Ticket.status.in_((TicketStatus.waiting, TicketStatus.called,
                                                  TicketStatus.confirmed, TicketStatus.serving))),
             func.avg(wait_seconds).filter(Ticket.status == TicketStatus.served,
@@ -99,8 +100,9 @@ async def get_daily_report(db: AsyncSession, organization: Organization, day: da
     by_queue = [{
         "queue_id": queue_id, "name": name, "issued_count": issued,
         "served_count": served, "no_show_count": no_show, "left_count": left,
+        "expired_count": expired,
         "active_count": waiting, "avg_wait_seconds": round(avg_wait) if avg_wait is not None else None,
-    } for queue_id, name, issued, served, no_show, left, waiting, avg_wait in rows]
+    } for queue_id, name, issued, served, no_show, left, expired, waiting, avg_wait in rows]
     analytics = await get_analytics(db, organization_id=organization.id,
                                    timezone_name=organization.timezone, date_from=day, date_to=day)
     return {
@@ -108,6 +110,7 @@ async def get_daily_report(db: AsyncSession, organization: Organization, day: da
         "issued_count": sum(row["issued_count"] for row in by_queue),
         "served_count": analytics["served_count"], "no_show_count": analytics["no_show_count"],
         "left_count": analytics["left_count"],
+        "expired_count": analytics["expired_count"],
         "active_count": sum(row["active_count"] for row in by_queue),
         "avg_wait_seconds": analytics["avg_wait_seconds"],
         "avg_serving_seconds": analytics["avg_serving_seconds"],
@@ -131,6 +134,7 @@ _REPORT_LABELS = {
 
 
 def daily_report_xlsx(report: dict, language: str = "ru") -> bytes:
+    expired_label = {"ru": "Закрыты в конце дня", "kk": "Күн соңында жабылды", "en": "Expired at day end"}[language]
     (sheet_name, title, date_label, timezone_label, issued_label, served_label,
      no_show_label, left_label, active_label, wait_label, service_label,
      queue_label, created_label, active_short_label, operator_label) = _REPORT_LABELS[language]
@@ -145,16 +149,18 @@ def daily_report_xlsx(report: dict, language: str = "ru") -> bytes:
                        (no_show_label, "no_show_count"), (left_label, "left_count"),
                        (active_label, "active_count")):
         sheet.append([label, report[key]])
+    sheet.append([expired_label, report.get("expired_count", 0)])
     sheet.append([wait_label, round(report["avg_wait_seconds"] / 60, 1) if report["avg_wait_seconds"] is not None else None])
     sheet.append([service_label, round(report["avg_serving_seconds"] / 60, 1) if report["avg_serving_seconds"] is not None else None])
     sheet.append([])
     sheet.append([queue_label, created_label, served_label, no_show_label, left_label,
-                  active_short_label, wait_label])
+                  active_short_label, wait_label, expired_label])
     header_row = sheet.max_row
     for row in report["by_queue"]:
         sheet.append([row["name"], row["issued_count"], row["served_count"], row["no_show_count"],
                       row["left_count"], row["active_count"],
-                      round(row["avg_wait_seconds"] / 60, 1) if row["avg_wait_seconds"] is not None else None])
+                      round(row["avg_wait_seconds"] / 60, 1) if row["avg_wait_seconds"] is not None else None,
+                      row.get("expired_count", 0)])
         sheet.cell(sheet.max_row, 1).data_type = "s"
     sheet.append([])
     sheet.append([operator_label, served_label])
@@ -168,7 +174,7 @@ def daily_report_xlsx(report: dict, language: str = "ru") -> bytes:
             cell.fill = PatternFill("solid", fgColor="EAF1FF")
             cell.font = Font(bold=True, color="17233B")
             cell.alignment = Alignment(wrap_text=True)
-    for width, column in ((34, "A"), (17, "B"), (17, "C"), (15, "D"), (15, "E"), (15, "F"), (25, "G")):
+    for width, column in ((34, "A"), (17, "B"), (17, "C"), (15, "D"), (15, "E"), (15, "F"), (25, "G"), (25, "H")):
         sheet.column_dimensions[column].width = width
     sheet.freeze_panes = f"B{header_row + 1}"
     stream = BytesIO()

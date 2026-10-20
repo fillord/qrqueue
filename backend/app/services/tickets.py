@@ -21,7 +21,8 @@ from app.services.errors import ServiceError
 from app.services.numbering import next_number
 from app.services.queue_order import waiting_order
 from app.services.queue_availability import within_schedule
-from app.services.realtime import publish_event
+from app.services.queue_day import ticket_day_cutoff
+from app.services.realtime import defer_event, queue_channel, publish_event
 from app.services.wait_estimate import estimate_wait_seconds
 
 logger = logging.getLogger(__name__)
@@ -61,12 +62,53 @@ async def _lock_ticket(db: AsyncSession, ticket: Ticket) -> None:
     await db.refresh(ticket, with_for_update=True)
 
 
+async def expire_queue_tickets(db: AsyncSession, *, queue: Queue, organization: Organization,
+                               now: datetime) -> int:
+    """Called under the queue lock; no commit here, so expiry and new issuance
+    can be atomic. Never interrupt an appointment already being served.
+    """
+    await _lock_queues(db, queue.id)
+    cutoff = await ticket_day_cutoff(db, queue, organization.timezone, now)
+    tickets = list((await db.scalars(select(Ticket).where(
+        Ticket.queue_id == queue.id, Ticket.created_at < cutoff,
+        Ticket.status.in_((TicketStatus.waiting, TicketStatus.called, TicketStatus.confirmed)),
+    ).order_by(Ticket.id).with_for_update().execution_options(populate_existing=True))).all())
+    for ticket in tickets:
+        previous = ticket.status
+        ticket.status = TicketStatus.expired
+        ticket.finished_at = now
+        if ticket.cabinet_id is not None:
+            cabinet = await db.get(Cabinet, ticket.cabinet_id, with_for_update=True)
+            # A stale ticket must never release a cabinet serving someone else.
+            if cabinet is not None and cabinet.current_ticket_id == ticket.id:
+                cabinet.current_ticket_id = None
+                if cabinet.status == CabinetStatus.busy:
+                    cabinet.status = CabinetStatus.free
+        await log_action(db, actor_type=AuditActorType.system, actor_id=None,
+            action="ticket.expired", entity_type="ticket", entity_id=ticket.id,
+            organization_id=ticket.organization_id, payload={"reason": "working_day_ended",
+                "previous_status": previous.value, "queue_id": str(queue.id),
+                "display_number": ticket.display_number, "cutoff": cutoff.isoformat()})
+        defer_event(db, queue_channel(queue.id), "ticket.updated", ticket_id=str(ticket.id), status="expired")
+    if tickets:
+        await db.flush()
+    return len(tickets)
+
+
+async def _require_current_ticket_day(db: AsyncSession, ticket: Ticket, now: datetime) -> None:
+    queue = await db.get(Queue, ticket.queue_id)
+    organization = await db.get(Organization, ticket.organization_id)
+    if ticket.created_at < await ticket_day_cutoff(db, queue, organization.timezone, now):
+        raise ServiceError("ticket_expired", 409)
+
+
 async def _active_ticket(
     db: AsyncSession,
     client_id: uuid.UUID,
     queue: Queue,
     organization: Organization,
     exclude_id: uuid.UUID | None = None,
+    now: datetime | None = None,
 ) -> Ticket | None:
     stmt = select(Ticket).where(Ticket.client_id == client_id, Ticket.status.in_(_ACTIVE_STATUSES))
     if organization.one_ticket_per_org:
@@ -75,7 +117,13 @@ async def _active_ticket(
         stmt = stmt.where(Ticket.queue_id == queue.id)
     if exclude_id is not None:
         stmt = stmt.where(Ticket.id != exclude_id)
-    return (await db.execute(stmt)).scalars().first()
+    for ticket in (await db.scalars(stmt)).all():
+        if ticket.status == TicketStatus.serving:
+            return ticket
+        candidate_queue = queue if ticket.queue_id == queue.id else await db.get(Queue, ticket.queue_id)
+        if ticket.created_at >= await ticket_day_cutoff(db, candidate_queue, organization.timezone, now or utcnow()):
+            return ticket
+    return None
 
 
 async def create_ticket(
@@ -109,8 +157,9 @@ async def create_ticket(
     issued_today = queue.last_ticket_number if queue.counter_date == today else 0
     if queue.daily_ticket_limit is not None and issued_today >= queue.daily_ticket_limit:
         raise ServiceError("daily_limit_reached", 422)
+    await expire_queue_tickets(db, queue=queue, organization=organization, now=now)
     if client:
-        existing = await _active_ticket(db, client.id, queue, organization)
+        existing = await _active_ticket(db, client.id, queue, organization, now=now)
         if existing:
             raise ServiceError("already_in_queue", 409, ticket_id=str(existing.id))
     number, display_number = await next_number(db, queue, organization, now)
@@ -166,9 +215,17 @@ async def call_next(
     operator: User,
     now: datetime | None = None,
 ) -> Ticket:
-    now = now or utcnow()
-
-    await _lock_queues(db, queue.id)
+    injected_now = now
+    while True:
+        await _lock_queues(db, queue.id)
+        # Waiting for the lock may cross midnight or closing time. Recheck
+        # after every lock acquisition, including after committing cleanup.
+        now = injected_now or utcnow()
+        organization = await db.get(Organization, queue.organization_id)
+        if not await expire_queue_tickets(db, queue=queue, organization=organization, now=now):
+            break
+        # Persist cleanup even when there is no next visitor (queue_empty).
+        await db.commit()
     await db.refresh(cabinet, with_for_update=True)
     if cabinet.status != CabinetStatus.free or cabinet.current_ticket_id is not None:
         raise ServiceError("cabinet_busy", 409)
@@ -283,6 +340,8 @@ async def recall(
     await _lock_ticket(db, ticket)
     _require_status(ticket, TicketStatus.called)
 
+    await _require_current_ticket_day(db, ticket, now or utcnow())
+
     ticket.call_count += 1
     await db.flush()
 
@@ -308,9 +367,11 @@ async def confirm(
     (ARCHITECTURE.md section 3). The operator can still start serving
     straight from `called`, confirm is just the visitor's own signal.
     """
-    now = now or utcnow()
     await _lock_ticket(db, ticket)
+    now = now or utcnow()
     _require_status(ticket, TicketStatus.called)
+
+    await _require_current_ticket_day(db, ticket, now)
 
     ticket.status = TicketStatus.confirmed
     ticket.confirmed_at = now
@@ -340,6 +401,15 @@ async def mark_no_show(
     now: datetime | None = None,
 ) -> Ticket:
     await _lock_ticket(db, ticket)
+    now = now or utcnow()
+    if ticket.status in (TicketStatus.called, TicketStatus.confirmed):
+        queue = await db.get(Queue, ticket.queue_id)
+        organization = await db.get(Organization, ticket.organization_id)
+        if await expire_queue_tickets(db, queue=queue, organization=organization, now=now):
+            await db.commit()
+            await _lock_ticket(db, ticket)
+        if ticket.status == TicketStatus.expired:
+            return ticket
     if actor_type == AuditActorType.system:
         queue = await db.get(Queue, ticket.queue_id)
         deadline = ticket.called_at + timedelta(minutes=queue.presence_timeout_min) if ticket.called_at else None
@@ -379,10 +449,15 @@ async def return_to_queue(
     await _lock_ticket(db, ticket)
     _require_status(ticket, TicketStatus.no_show)
 
+    await _require_current_ticket_day(db, ticket, now or utcnow())
+    queue = await db.get(Queue, ticket.queue_id)
+    organization = await db.get(Organization, ticket.organization_id)
+    await expire_queue_tickets(db, queue=queue, organization=organization, now=now or utcnow())
+
     if ticket.client_id:
         queue = await db.get(Queue, ticket.queue_id)
         organization = await db.get(Organization, ticket.organization_id)
-        existing = await _active_ticket(db, ticket.client_id, queue, organization, exclude_id=ticket.id)
+        existing = await _active_ticket(db, ticket.client_id, queue, organization, exclude_id=ticket.id, now=now)
         if existing:
             raise ServiceError("already_in_queue", 409, ticket_id=str(existing.id))
 
@@ -411,9 +486,11 @@ async def return_to_queue(
 async def start_serving(
     db: AsyncSession, redis: Redis, *, ticket: Ticket, operator: User, now: datetime | None = None
 ) -> Ticket:
-    now = now or utcnow()
     await _lock_ticket(db, ticket)
+    now = now or utcnow()
     _require_status(ticket, TicketStatus.called, TicketStatus.confirmed)
+
+    await _require_current_ticket_day(db, ticket, now)
 
     ticket.status = TicketStatus.serving
     ticket.serving_started_at = now
@@ -475,11 +552,13 @@ async def transfer(
     operator: User,
     now: datetime | None = None,
 ) -> Ticket:
-    now = now or utcnow()
     await _lock_client(db, ticket.client_id)
     await _lock_queues(db, ticket.queue_id, target_queue.id)
     await db.refresh(ticket, with_for_update=True)
+    now = now or utcnow()
     _require_status(ticket, TicketStatus.waiting, TicketStatus.called, TicketStatus.confirmed)
+
+    await _require_current_ticket_day(db, ticket, now)
 
     if target_queue.status != QueueStatus.open or not target_queue.is_active:
         raise ServiceError("target_queue_unavailable", 409)
@@ -533,6 +612,7 @@ async def leave(
     """Client leaves the queue voluntarily."""
     await _lock_ticket(db, ticket)
     _require_status(ticket, TicketStatus.waiting, TicketStatus.called, TicketStatus.confirmed)
+    await _require_current_ticket_day(db, ticket, now or utcnow())
 
     ticket.status = TicketStatus.left
 

@@ -28,14 +28,16 @@ it('shows a concrete queue blocker and filters warnings', async () => {
 it('shows a daily breakdown with an Excel download for the selected date', async () => {
   vi.mocked(getDailyReport).mockResolvedValue({
     day: '2026-09-24', organization_name: 'Клиника', timezone: 'Asia/Almaty',
-    issued_count: 4, served_count: 2, no_show_count: 1, left_count: 0, active_count: 1,
+    issued_count: 6, served_count: 2, no_show_count: 1, left_count: 0, expired_count: 2, active_count: 1,
     avg_wait_seconds: 300, avg_serving_seconds: 600,
-    by_queue: [{ queue_id: 'q-1', name: 'Терапия', issued_count: 4, served_count: 2, no_show_count: 1, left_count: 0, active_count: 1, avg_wait_seconds: 300 }],
+    by_queue: [{ queue_id: 'q-1', name: 'Терапия', issued_count: 6, served_count: 2, no_show_count: 1, left_count: 0, expired_count: 2, active_count: 1, avg_wait_seconds: 300 }],
     by_operator: [{ operator_id: 'u-1', full_name: 'Айгуль', served_count: 2 }],
   })
   render(<MemoryRouter><AdminDailyReportPage /></MemoryRouter>)
   expect(await screen.findByRole('heading', { name: 'Дневной отчёт' })).toBeTruthy()
   expect(await screen.findByRole('cell', { name: 'Терапия' })).toBeTruthy()
+  expect(screen.getByRole('columnheader', { name: 'Закрыты в конце дня' })).toBeTruthy()
+  expect(screen.getAllByText('Закрыты в конце дня')).toHaveLength(2)
   expect(screen.getByRole('link', { name: 'Скачать Excel' }).getAttribute('href')).toBe('/api/admin/daily-report.xlsx?day=2026-09-24&lang=ru')
   fireEvent.click(screen.getByText('По сотрудникам (1)'))
   expect(screen.getByRole('cell', { name: 'Айгуль' })).toBeTruthy()

@@ -3,7 +3,7 @@ import type { TFunction } from 'i18next'
 // These are the stable values stored in the audit trail and accepted by the API filter.
 // The UI only displays their translated labels.
 export const AUDIT_ACTIONS: Record<string, readonly string[]> = {
-  ticket: ['created', 'called', 'recalled', 'confirmed', 'no_show', 'returned', 'serving_started', 'finished', 'transferred', 'left', 'rated'],
+  ticket: ['created', 'called', 'recalled', 'confirmed', 'no_show', 'returned', 'serving_started', 'finished', 'transferred', 'left', 'rated', 'expired'],
   queue: ['created', 'updated', 'schedule_updated', 'archived', 'restored', 'auto_opened', 'auto_closed'],
   cabinet: ['created', 'updated', 'deactivated', 'archived', 'restored', 'operator_assigned', 'operator_unassigned', 'paused', 'resumed'],
   department: ['created', 'updated', 'deleted', 'schedule_imported', 'schedule_created', 'schedule_updated', 'schedule_deleted'],

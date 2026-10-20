@@ -67,6 +67,40 @@ async def seed_ticket(ids, *, queue_index=0, client_index=None, number=1, **valu
         return ticket.id
 
 
+async def test_expiry_and_call_next_serialize_without_double_closing_or_stale_call(scenario):
+    now = utcnow()
+    old_id = await seed_ticket(scenario, created_at=now - timedelta(days=2))
+    fresh_id = await seed_ticket(scenario, number=2, created_at=now)
+    barrier = asyncio.Barrier(2)
+
+    async def expire():
+        async with async_session_factory() as db:
+            queue = await db.get(Queue, scenario['queues'][0])
+            org = await db.get(Organization, scenario['org'])
+            await barrier.wait()
+            await tickets.expire_queue_tickets(db, queue=queue, organization=org, now=now)
+            await db.commit()
+
+    async def call():
+        async with async_session_factory() as db:
+            queue = await db.get(Queue, scenario['queues'][0])
+            cabinet = await db.get(Cabinet, scenario['cabinets'][0])
+            operator = await db.get(User, scenario['operator'])
+            await barrier.wait()
+            return (await tickets.call_next(db, AsyncMock(), queue=queue, cabinet=cabinet,
+                                           operator=operator, now=now)).id
+
+    _, called = await asyncio.wait_for(asyncio.gather(expire(), call()), timeout=10)
+    assert called == fresh_id
+    async with async_session_factory() as db:
+        assert (await db.get(Ticket, old_id)).status == TicketStatus.expired
+        assert (await db.get(Ticket, fresh_id)).status == TicketStatus.called
+        assert (await db.get(Cabinet, scenario['cabinets'][0])).current_ticket_id == fresh_id
+        logs = (await db.scalars(select(AuditLog).where(AuditLog.entity_id == old_id,
+            AuditLog.action == 'ticket.expired'))).all()
+        assert len(logs) == 1
+
+
 async def test_parallel_numbering_refreshes_preloaded_counter(scenario):
     barrier = asyncio.Barrier(6)
     async def issue():

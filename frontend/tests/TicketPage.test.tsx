@@ -42,3 +42,13 @@ it('shows the destination and confirmation action when called', () => {
   expect(screen.getByText('Кабинет 3')).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Я здесь' })).toBeTruthy()
 })
+
+it('shows expired tickets as closed without queue actions or waiting position', () => {
+  vi.mocked(useTicket).mockReturnValue({ ticket: { ...ticket, status: 'expired', position: null }, loading: false, notFound: false, error: null })
+  mount()
+  expect(screen.getByText('Рабочий день закончился. Талон закрыт.')).toBeTruthy()
+  expect(screen.getByText('Этот талон больше не действует. Для посещения в новый рабочий день получите новый талон.')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Выйти из очереди' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Я здесь' })).toBeNull()
+  expect(screen.queryByText('Ваше место в очереди')).toBeNull()
+})

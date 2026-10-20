@@ -56,6 +56,8 @@ def _drain(session: Session) -> list[tuple[str, str]]:
 
 @event.listens_for(Session, "after_commit")
 def _publish_pending(session: Session) -> None:
+    if session.in_nested_transaction():
+        return  # Releasing a SAVEPOINT is not a durable outer commit.
     pending = _drain(session)
     if not pending:
         return

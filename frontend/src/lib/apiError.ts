@@ -4,6 +4,7 @@ import { ApiError } from '../api/client'
 
 export function apiErrorMessage(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
+    if (err.code === 'ticket_expired') return t('operator.errors.ticket_expired')
     if (err.code === 'active_tickets') return t('crud.activeTickets')
     if (err.code === 'attached_cabinets') return t('crud.attachedCabinets')
     if (err.code === 'archived_queue') return t('crud.archivedQueue')

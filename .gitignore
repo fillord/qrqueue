@@ -12,3 +12,6 @@ __pycache__/
 output/
 tmp/
 backend/face_models/
+
+# macOS AppleDouble metadata
+._*

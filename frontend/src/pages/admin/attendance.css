@@ -17,8 +17,6 @@
 .workforce-day--vacation, .workforce-day--sick { background: #edf4ff; }
 .workforce-day--off { background: #f4f6f5; color: #586960; }
 .workforce-day--absence { background: #fff3e3; }
-.registrar-page__attendance-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; flex-wrap: wrap; }
-.registrar-page__attendance-head a { color: #125b3d; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .attendance-admin .admin-page__header { align-items: center; gap: 20px; }
 .attendance-admin .admin-page__header p { color: #50645c; margin: 6px 0 0; }
 .attendance-admin__pilot-note { background: #fff8e7; color: #714915; border-left: 4px solid #d5a44a; padding: 13px 16px; border-radius: 0 9px 9px 0; margin: 18px 0; }

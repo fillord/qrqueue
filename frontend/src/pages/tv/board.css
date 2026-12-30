@@ -1,0 +1,80 @@
+html:has(.ob-tv), body:has(.ob-tv) { overflow: hidden; }
+.tv-screen.ob-tv {
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--ob-tv-dark);
+  color: white;
+  font-family: var(--ob-font);
+  font-variant-numeric: tabular-nums;
+}
+.board-dark { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-inline: 3vw; }
+.board-top { display: flex; align-items: center; height: 10vh; gap: 1.1vw; font-size: 1.8vw; }
+.board-top .ob-mark { font-size: 2.5vw; color: var(--ob-accent-dark); }
+.board-top .ob-logo { width: auto; height: 6vh; max-width: 12vw; }
+.board-top strong, .board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-top strong { margin-right: auto; letter-spacing: -.02em; }
+.board-page, .board-top .tv-media__clock { font-size: 1.25vw; color: #b6b6bf; white-space: nowrap; }
+.board-top .tv-media__clock span { color: white; font-size: 1.8vw; }
+.board-controls { display: flex; align-items: center; gap: .6vw; font-size: 1vw; }
+.board-controls .tv-screen__announce-toggle, .board-controls .tv-screen__voice-settings summary {
+  border: 1px solid #ffffff30;
+  border-radius: 30px;
+  background: transparent;
+  color: #d4d4d8;
+  font: inherit;
+  white-space: nowrap;
+  padding: .4vw .8vw;
+}
+.board-controls .tv-screen__voice-menu { top: calc(100% + 8px); bottom: auto; color: var(--ob-text); }
+.board-calls { display: grid; grid-template-columns: minmax(0, 1fr) 25vw; gap: 2vw; flex: 1; min-height: 0; padding: 1vh 0 4vh; }
+.board-hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; font-size: 2.2vw; gap: 1.6vh; font-weight: 500; }
+.board-live { display: flex; align-items: center; gap: 1vw; }
+.board-live::before { content: ""; width: 1vw; height: 1vw; border-radius: 50%; background: var(--ob-accent-dark); }
+.board-hero .board-name { color: #a1a1aa; max-width: 100%; font-size: 2vw; }
+.board-numbers { display: flex; align-items: center; gap: .18em; font-size: calc(var(--size) * var(--fit)); line-height: 1.2; letter-spacing: -.028em; white-space: nowrap; }
+.board-numbers span { color: #71717a; font-size: .64em; letter-spacing: 0; }
+.board-hero .board-numbers { --size: min(10.7vw, 19vh); }
+.board-hero .board-numbers b { color: var(--ob-accent-dark); }
+.board-side { display: flex; flex-direction: column; justify-content: center; gap: 1.5vh; min-height: 0; }
+.board-previous, .board-side .board-qr { padding: 1.9vh 1.5vw; border-radius: 1.3vw; font-size: 1.3vw; }
+.board-previous { background: #242427; color: #babac2; }
+.board-previous .board-numbers { --size: 3.32vw; color: white; margin-block: .6vh; }
+.board-side .board-qr {
+  display: flex;
+  align-items: center;
+  gap: 1.4vw;
+  background: white;
+  color: var(--ob-text);
+  font-weight: 650;
+  font-size: 1.6vw;
+  text-align: left;
+  width: auto;
+  flex-direction: row;
+  border: 0;
+}
+.board-qr .tv-screen__qr-canvas { display: block; width: 14vh; height: 14vh; max-width: none; padding: 0; border-radius: 0; }
+.board-sheet {
+  display: grid;
+  flex-shrink: 0;
+  border-radius: 26px 26px 0 0;
+  background: var(--ob-surface);
+  color: var(--ob-text);
+  padding: 2.5vh 1.6vw;
+  grid-auto-rows: 22vh;
+  gap: 1.4vh .85vw;
+}
+.board-sheet[data-rows="2"] { grid-auto-rows: 18vh; }
+.board-tile { display: flex; flex-direction: column; justify-content: space-between; border-radius: 1.2vw; background: var(--ob-op-canvas); padding: 1.8vh 1.35vw; }
+.board-tile .board-name { font-size: 1.45vw; font-weight: 600; letter-spacing: -.025em; }
+.board-tile .board-numbers { --size: 3.1vw; }
+.board-empty, .board-wait { color: #62626b; font-size: 1.15vw; }
+.board-wait { display: flex; justify-content: space-between; gap: .25vw; }
+.board-wait span + span { color: var(--ob-danger); }
+.ob-tv .tv-spotlight { background: var(--ob-tv-dark); }
+.ob-tv .tv-spotlight__card { background: transparent; border: none; box-shadow: none; }
+.ob-tv :is(.tv-spotlight__label,.tv-spotlight__number,.tv-spotlight__queue) { color: white; text-shadow: none; }
+.ob-tv .tv-spotlight__cabinet { color: var(--ob-accent-dark); background: transparent; }
+.board-preview { border-radius: 40px; font-size: 1.1vw; padding: .45vw 1vw; background: #303034; }

@@ -6,6 +6,8 @@ import { ApiError } from '../../api/client'
 import { createRegistrarTicket, getRegistrarQueues } from '../../api/registrar'
 import type { QueueSummary, TicketSummary } from '../../api/types'
 
+import '../operator/workplace.css'
+
 const DISPLAY_SECONDS = 8
 const KNOWN_ERRORS = ['queue_closed', 'queue_paused', 'outside_schedule', 'daily_limit_reached'] as const
 
@@ -122,7 +124,7 @@ export default function RegistrarPage() {
               />
               <button
                 type="button"
-                disabled={busyQueueId === queue.id || queue.status === 'paused'}
+                disabled={busyQueueId !== null || queue.status === 'paused'}
                 onClick={() => void register(queue.id)}
               >
                 {t('registrar.record')}

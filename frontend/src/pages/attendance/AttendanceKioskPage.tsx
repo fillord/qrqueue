@@ -1,3 +1,4 @@
+import QueueMark from '../../components/QueueMark'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { attendanceApi } from '../../api/attendance'
@@ -60,7 +61,7 @@ export default function AttendanceKioskPage() {
   }
 
   if (!token) return <main className="attendance-kiosk attendance-kiosk--pair"><div className="attendance-kiosk__pair-card">
-    <span className="attendance-kiosk__brand"><span className="attendance-kiosk__mark">+</span> omnibook</span>
+    <span className="attendance-kiosk__brand"><span className="attendance-kiosk__mark"><QueueMark /></span> omnibook</span>
     <h1>Подключение стойки</h1>
     <p>Администратор создаёт стойку в разделе «Учёт рабочего времени → Настройки и стойки». Введите её шестизначный код здесь.</p>
     <form onSubmit={(event) => void pair(event)}><label>Код подключения<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" required autoFocus /></label><button type="submit" disabled={pairing || code.length !== 6}>{pairing ? 'Подключаем…' : 'Подключить стойку'}</button></form>
@@ -149,7 +150,7 @@ function AttendanceKioskScreen({ token, onUnpaired }: { token: string; onUnpaire
   }, [mark])
 
   return <main className={`attendance-kiosk${busy ? ' attendance-kiosk--scanning' : ''}${error ? ' attendance-kiosk--feedback' : ''}`}>
-    <header className="attendance-kiosk__header"><div className="attendance-kiosk__brand"><span className="attendance-kiosk__mark">+</span> omni<span>book</span></div><time>{clock.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}<small>{clock.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</small></time></header>
+    <header className="attendance-kiosk__header"><div className="attendance-kiosk__brand"><span className="attendance-kiosk__mark"><QueueMark /></span> omni<span>book</span></div><time>{clock.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}<small>{clock.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}</small></time></header>
     <div className="attendance-kiosk__body"><section className="attendance-kiosk__main">
       {result ? <div className="attendance-kiosk__result" role="status"><span>{result.kind === 'in' ? 'Приход подтверждён' : 'Уход подтверждён'}</span><strong>{result.employee_name}</strong><time>{new Date(result.occurred_at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</time><p>{result.kind === 'in' ? 'Для ухода снова нажмите пробел не раньше чем через 2 минуты' : 'Следующий сотрудник может нажать пробел'}</p></div> : error ? <div className="attendance-kiosk__feedback" role="alert"><span>Отметка не добавлена</span><h1>{error.title}</h1><p>{error.message}</p><button type="button" onClick={() => setError(null)}>Понятно</button></div> : busy ? <div className="attendance-kiosk__scanning" role="status" aria-live="polite"><h1>Сверяем лицо…</h1><p>Смотрите прямо в камеру. Двигаться не нужно.</p></div> : <><h1>Отметьтесь<br />на работе</h1><p>Подойдите к камере и один раз нажмите пробел.</p><p>Первый скан — приход. Повторный через 2 минуты — уход.</p><button type="button" className="attendance-kiosk__space" onClick={() => void mark()} disabled={busy}>Пробел — начать</button></>}
       <video ref={videoRef} className={`attendance-kiosk__video ${cameraActive ? 'is-active' : ''}`} autoPlay muted playsInline aria-label="Изображение с камеры" />

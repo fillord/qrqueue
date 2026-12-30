@@ -100,3 +100,59 @@ it('spotlights new and repeated calls for four seconds, one after another, witho
   view.rerender(<MemoryRouter><TvPage /></MemoryRouter>)
   expect(document.querySelector('.tv-spotlight')).toBeNull()
 })
+
+it('cycles eight tiles per page every nine seconds across live snapshots and resets on shrink', () => {
+  vi.useFakeTimers()
+  const queues = Array.from({ length: 10 }, (_, i) => ({
+    ...queue,
+    queue_id: String(i),
+    queue_name: 'Очередь ' + (i + 1),
+  }))
+  function board(count = 10) {
+    vi.mocked(useTvState).mockReturnValue({
+      state: { ...baseState, queues: queues.slice(0, count), is_hall_screen: true },
+      loading: false,
+      rejected: false,
+      offline: false,
+    })
+    return (
+      <MemoryRouter>
+        <TvPage />
+      </MemoryRouter>
+    )
+  }
+  const view = render(board())
+  expect(screen.getAllByRole('article')).toHaveLength(8)
+  act(() => vi.advanceTimersByTime(8000))
+  view.rerender(board())
+  expect(screen.getByText('Страница 1 / 2')).toBeTruthy()
+  act(() => vi.advanceTimersByTime(1000))
+  expect(screen.getAllByRole('article')).toHaveLength(2)
+  expect(screen.getByText('Очередь 10')).toBeTruthy()
+  expect(screen.getByText('Страница 2 / 2')).toBeTruthy()
+  act(() => vi.advanceTimersByTime(9000))
+  expect(screen.getByText('Очередь 1')).toBeTruthy()
+  act(() => vi.advanceTimersByTime(9000))
+  view.rerender(board(4))
+  expect(screen.getAllByRole('article')).toHaveLength(4)
+  expect(screen.queryByText(/Страница/)).toBeNull()
+})
+
+it('uses the custom logo and accent in place of the default mark on the queue screen', () => {
+  vi.mocked(useTvState).mockReturnValue({
+    state: { ...baseState, logo_url: '/clinic.svg', brand_color: '#24acbd' },
+    loading: false,
+    rejected: false,
+    offline: false,
+  })
+  render(
+    <MemoryRouter>
+      <TvPage />
+    </MemoryRouter>,
+  )
+  expect(document.querySelector('.board-top .ob-mark')).toBeNull()
+  expect(document.querySelector('.board-top img')?.getAttribute('src')).toBe('/clinic.svg')
+  expect(document.querySelector<HTMLElement>('.ob-tv')?.style.getPropertyValue('--ob-accent-dark')).toBe(
+    '#24acbd',
+  )
+})

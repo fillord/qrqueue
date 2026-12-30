@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, fireEvent, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -51,4 +51,84 @@ it('shows expired tickets as closed without queue actions or waiting position', 
   expect(screen.queryByRole('button', { name: 'Выйти из очереди' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Я здесь' })).toBeNull()
   expect(screen.queryByText('Ваше место в очереди')).toBeNull()
+})
+
+function passAt(status: TicketDetail['status']) {
+  vi.mocked(useTicket).mockReturnValue({
+    ticket: { ...ticket, status },
+    loading: false,
+    notFound: false,
+    error: null,
+  })
+  return (
+    <MemoryRouter initialEntries={['/t/ticket-1']}>
+      <Routes>
+        <Route path="/t/:id" element={<TicketPage />} />
+      </Routes>
+    </MemoryRouter>
+  )
+}
+
+afterEach(() => vi.useRealTimers())
+
+it('retains one upper body through all states and tears the stub only once on confirmation', () => {
+  vi.useFakeTimers()
+  const view = render(passAt('waiting'))
+  const body = document.querySelector('.bp-upper')!
+  const rows = Array.from(body.children)
+  expect(rows).toHaveLength(3)
+  for (const status of ['called', 'confirmed', 'serving', 'served', 'left'] as const) {
+    view.rerender(passAt(status))
+    expect(document.querySelector('.bp-upper')).toBe(body)
+    rows.forEach((row, i) => expect(body.children[i]).toBe(row))
+    expect(!!document.querySelector('.bp-tearing')).toBe(status === 'confirmed')
+    act(() => vi.advanceTimersByTime(560))
+    expect(!!document.querySelector('.bp-stub')).toBe(status === 'called')
+    expect(!!document.querySelector('.bp-edge')).toBe(status !== 'called')
+  }
+})
+
+it.each(['waiting', 'called'] as const)(
+  'keeps the upper body in place and delays cancellation from %s',
+  (status) => {
+    vi.useFakeTimers()
+    const view = render(passAt(status))
+    const upper = document.querySelector('.bp-upper')
+    fireEvent.click(screen.getByRole('button', { name: 'Выйти из очереди' }))
+    expect(document.querySelector('.bp-upper')).toBe(upper)
+    expect(document.querySelector('.bp-stub')?.contains(screen.getByText('Отменить талон'))).toBe(true)
+    fireEvent.click(screen.getByText('Остаться'))
+    expect(screen.queryByText('Отменить талон')).toBeNull()
+    view.rerender(passAt('left'))
+    act(() => vi.advanceTimersByTime(559))
+    expect(document.querySelector('.bp-tearing')).toBeTruthy()
+    expect(document.querySelector('.is-void, .bp-stamp')).toBeNull()
+    act(() => vi.advanceTimersByTime(1))
+    expect(document.querySelector('.bp-stub')).toBeNull()
+    expect(document.querySelector('.is-void .bp-stamp')?.textContent).toBe('АННУЛИРОВАН')
+  },
+)
+
+it.each(['confirmed', 'serving'] as const)(
+  'stamps cancellation immediately after %s without another tear',
+  (status) => {
+    const view = render(passAt(status))
+    view.rerender(passAt('left'))
+    expect(document.querySelector('.bp-tearing, .bp-stub')).toBeNull()
+    expect(document.querySelector('.is-void .bp-stamp')).toBeTruthy()
+  },
+)
+
+it('keeps the last assigned room on a completed ticket when the cabinet is released', () => {
+  vi.mocked(useTicket).mockReturnValue({
+    ticket: { ...ticket, status: 'serving', cabinet: { id: 'cab-1', label: '205' } },
+    loading: false,
+    notFound: false,
+    error: null,
+  })
+  const view = mount()
+  view.rerender(passAt('served'))
+  expect(screen.getByText('205')).toBeTruthy()
+  expect(document.querySelector('.bp-ticket .rating-form')).toBeNull()
+  expect(document.querySelector('.bp-ticket + .bp-card .rating-form')).toBeTruthy()
 })

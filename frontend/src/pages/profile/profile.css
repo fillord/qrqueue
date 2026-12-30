@@ -20,7 +20,7 @@
 .profile-card form { display: grid; gap: 16px; }
 .profile-card__field { display: grid; gap: 7px; color: var(--color-ink); font-size: .91rem; font-weight: 700; }
 .profile-card__field input { width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); background: #fff; color: var(--color-ink); font: inherit; font-weight: 500; }
-.profile-card__field input:focus-visible, .profile-card__file-button:focus-within, .profile-card button:focus-visible, .app-header__profile:focus-visible { outline: 3px solid #86bda5; outline-offset: 2px; }
+.profile-card__field input:focus-visible, .profile-card__file-button:focus-within, .profile-card button:focus-visible { outline: 3px solid #86bda5; outline-offset: 2px; }
 .profile-card__submit { justify-self: start; min-height: 43px; padding: 9px 16px; border: 0; border-radius: var(--radius-sm); background: var(--color-primary); color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
 .profile-card__submit:hover:not(:disabled) { background: var(--color-primary-hover); }
 .profile-card__submit:disabled, .profile-card__text-button:disabled { opacity: .55; cursor: default; }
@@ -42,15 +42,10 @@
 .profile-card__switch small { color: var(--color-text-secondary); font-size: .79rem; line-height: 1.45; }
 .profile-card__switch--disabled { opacity: .55; cursor: default; }
 .profile-card__privacy-note { margin: 0; padding: 11px 13px; border-left: 3px solid #86bda5; background: #f6faf6; color: var(--color-text-secondary); font-size: .78rem; line-height: 1.45; }
-.app-header__profile { display: inline-flex; align-items: center; gap: 9px; min-width: 0; color: var(--color-ink); font-weight: 700; text-decoration: none; }
-.app-header__profile:hover .app-header__user { color: var(--color-primary); text-decoration: underline; }
-.app-header__avatar { display: grid; place-items: center; flex: 0 0 31px; height: 31px; overflow: hidden; border-radius: 50%; background: var(--color-primary); color: #fff; font-size: .88rem; }
-.app-header__avatar img { width: 100%; height: 100%; object-fit: cover; }
 @media (max-width: 680px) {
   .profile-page__grid { grid-template-columns: 1fr; }
   .profile-card--email { grid-column: auto; }
   .profile-card--assistant { grid-column: auto; }
   .profile-page__header { align-items: flex-start; }
   .profile-page__identity span { line-height: 1.45; }
-  .app-header__profile .app-header__user { display: none; }
 }

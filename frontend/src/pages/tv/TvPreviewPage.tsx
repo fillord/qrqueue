@@ -28,6 +28,6 @@ export default function TvPreviewPage() {
 
   return <div className="tv-preview-page">
     {state ? <TvDisplay state={state} preview /> : <div className="tv-screen tv-screen--loading">{error ? t('adminTv.preview.error') : <div className="spinner" aria-hidden="true" />}</div>}
-    <span className="tv-preview-page__badge">{t('adminTv.preview.badge')}</span>
+    {state?.display_mode !== 'queue' && <span className="tv-preview-page__badge">{t('adminTv.preview.badge')}</span>}
   </div>
 }

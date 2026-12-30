@@ -948,7 +948,7 @@
       "confirm": "Transfer",
       "cancel": "Cancel"
     },
-    "hotkeys": "Space — call next · Enter — start serving · F — finish",
+    "hotkeys": "Space — call · Enter — start · F — finish",
     "errors": {
       "cabinet_busy": "This counter is already busy.",
       "queue_empty": "There's no one in the queue.",
@@ -1430,5 +1430,40 @@
         "prompt": "How do I issue a ticket?"
       }
     }
+  },
+  "ob": {
+    "missed": "If you are here, ask an operator to put you back in the queue.",
+    "waiting": "Waiting to be called",
+    "called": "You’re being called",
+    "confirmed": "Confirmed",
+    "serving": "In service",
+    "served": "Served",
+    "left": "Cancelled",
+    "ticket": "Ticket",
+    "room": "Room",
+    "queue": "Queue",
+    "ahead": "Ahead of you",
+    "people": "{{count}}",
+    "action": "Action",
+    "confirm": "Confirm below",
+    "status": "Status",
+    "door": "Wait by the door",
+    "time": "Service time",
+    "now": "Now",
+    "done": "Complete",
+    "void": "Ticket void",
+    "auto": "This ticket updates automatically",
+    "question": "Leave the queue?",
+    "lost": "You will lose your place.",
+    "stay": "Stay",
+    "cancel": "Cancel ticket",
+    "again": "Scan the QR code to rejoin the queue.",
+    "noShow": "Mark {{number}} as a no-show?",
+    "back": "Cancel",
+    "finish": "Finish service",
+    "next": "Next ticket",
+    "current": "Now calling",
+    "phone": "Get a ticket by phone",
+    "page": "Page {{page}} / {{total}}"
   }
 }

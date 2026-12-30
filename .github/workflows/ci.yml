@@ -46,4 +46,12 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r backend/requirements.txt
+      - name: Cache OpenCV Zoo face models
+        uses: actions/cache@v4
+        with:
+          path: backend/face_models
+          key: opencv-zoo-yunet-2023mar-sface-2021dec-${{ hashFiles('backend/scripts/download_face_models.py') }}
+      # The Docker build's downloader checks SHA-256 and skips valid cached files.
+      - name: Verify cached models and download missing or invalid files
+        run: python backend/scripts/download_face_models.py
       - run: python backend/scripts/test.py -q

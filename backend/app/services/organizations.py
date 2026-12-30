@@ -18,7 +18,9 @@ from app.services.audit import log_action
 from app.services.realtime import defer_event, organization_channel, queue_channel
 from app.services.slug import generate_unique_slug
 from app.services.tv_screens import _generate_pairing_code
-from datetime import datetime
+from datetime import datetime, timedelta
+from app.models.enums import Plan
+from app.plans import require_subscription, PLANS
 from zoneinfo import ZoneInfo
 
 
@@ -38,6 +40,8 @@ async def create_organization(
 ) -> Organization:
     slug = payload.slug or await generate_unique_slug(db, payload.name)
 
+    if not PLANS[payload.plan].custom_branding and (payload.brand_color or payload.logo_url):
+        raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": "custom_branding"})
     org = Organization(
         name=payload.name,
         slug=slug,
@@ -46,13 +50,18 @@ async def create_organization(
         logo_url=payload.logo_url,
         brand_color=payload.brand_color,
         plan=payload.plan,
-        trial_ends_at=payload.trial_ends_at,
+        subscription_status=payload.subscription_status,
+        trial_ends_at=payload.trial_ends_at or (
+            utcnow() + timedelta(days=14) if payload.subscription_status == "trial" else None
+        ),
+        hr_enabled=payload.hr_enabled if payload.hr_enabled is not None else payload.plan == Plan.enterprise,
         one_ticket_per_org=payload.one_ticket_per_org,
     )
     db.add(org)
     await db.flush()
 
     if payload.template != "blank":
+        require_subscription(org)
         today = datetime.now(ZoneInfo(payload.timezone)).date()
         for queue_name, prefix, cabinet_name in _TEMPLATES[payload.template]:
             queue = Queue(organization_id=org.id, name=queue_name, ticket_prefix=prefix,
@@ -66,9 +75,10 @@ async def create_organization(
                         display_mode="queue"))
         if payload.template == "clinic":
             db.add(Department(organization_id=org.id, name="Общее отделение"))
-            db.add(TVScreen(organization_id=org.id, name="Расписание",
-                            pairing_code=await _generate_pairing_code(db), language=payload.default_language,
-                            display_mode="schedule"))
+            if PLANS[org.plan].max_tv_screens != 1:
+                db.add(TVScreen(organization_id=org.id, name="Расписание",
+                                pairing_code=await _generate_pairing_code(db), language=payload.default_language,
+                                display_mode="schedule"))
 
     await log_action(
         db,
@@ -90,6 +100,20 @@ async def update_organization(
     actor: User,
 ) -> Organization:
     changes = payload.model_dump(exclude_unset=True)
+    if changes.get("plan") == Plan.enterprise and org.plan != Plan.enterprise:
+        changes.setdefault("hr_enabled", True)
+    if changes.get("plan") == Plan.basic:
+        changes["digest_enabled"] = False
+    target_plan = PLANS[changes.get("plan", org.plan)]
+    if not target_plan.custom_branding and any(
+        changes.get(k) and changes[k] != getattr(org, k) for k in ("logo_url", "brand_color")
+    ):
+        raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": "custom_branding"})
+    if changes.get("subscription_status", org.subscription_status) == "trial":
+        if not changes.get("trial_ends_at", org.trial_ends_at) or (
+            org.subscription_status != "trial" and "trial_ends_at" not in changes
+        ):
+            changes["trial_ends_at"] = utcnow() + timedelta(days=14)
     for field, value in changes.items():
         setattr(org, field, value)
     await db.flush()

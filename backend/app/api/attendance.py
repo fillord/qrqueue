@@ -15,6 +15,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.plans import check_creation
 from app.api.deps import active_hr_organization, current_admin, current_hr_organization_id
 from app.clock import utcnow
 from app.db import get_db
@@ -234,6 +235,7 @@ async def list_employees(db: AsyncSession = Depends(get_db), actor: User = Depen
 
 @router.post("/admin/employees", status_code=201)
 async def create_employee(payload: EmployeeCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    await check_creation(db, organization_id)
     if len(payload.full_name.strip()) < 2:
         raise ServiceError("employee_name_invalid", 422)
     await db.execute(select(Organization.id).where(Organization.id == organization_id).with_for_update())
@@ -438,6 +440,7 @@ async def employee_template(db: AsyncSession = Depends(get_db), actor: User = De
 
 @router.post("/admin/employees/import")
 async def import_employees(request: Request, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    await check_creation(db, organization_id)
     content_length = request.headers.get("content-length")
     if content_length is not None and (not content_length.isdigit() or int(content_length) > MAX_IMPORT_BYTES):
         raise ServiceError("excel_too_large", 413)
@@ -638,6 +641,7 @@ async def correct_event(event_id: uuid.UUID, payload: EventCorrection, db: Async
 
 @router.post("/admin/events", status_code=201)
 async def add_manual_event(payload: ManualEvent, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    await check_creation(db, organization_id)
     employee = await _employee(db, organization_id, payload.employee_id)
     if payload.occurred_at.tzinfo is None or payload.occurred_at > utcnow() + timedelta(minutes=5) or len(payload.reason.strip()) < 5:
         raise ServiceError("attendance_time_invalid", 422)
@@ -662,6 +666,7 @@ async def list_kiosks(db: AsyncSession = Depends(get_db), actor: User = Depends(
 
 @router.post("/admin/kiosks", status_code=201)
 async def create_kiosk(payload: KioskCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    await check_creation(db, organization_id)
     name = payload.name.strip()
     if len(name) < 2:
         raise ServiceError("kiosk_name_invalid", 422)

@@ -1,3 +1,4 @@
+import Billing from './Billing'
 import QueueMark from '../../components/QueueMark'
 import { useAuth } from '../../app/AuthContext'
 import { brandStyle } from '../../app/branding'
@@ -75,6 +76,7 @@ export default function AdminOrganizationPage() {
   return (
     <div className="admin-page admin-organization">
       <h1>{t('admin.organization.title')}</h1>
+      <Billing settings />
 
       <form className="admin-organization__form" data-assistant-tour="organization-settings" onSubmit={(e) => void handleSubmit(e)}>
         <section>
@@ -118,13 +120,15 @@ export default function AdminOrganizationPage() {
           </div>
           <label>
             <span>{t('admin.organization.logoUrl')}</span>
-            <input type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
+            {org.plan === 'basic' && <small>{t('billing.locked')}</small>}
+            <input disabled={org.plan === 'basic'} type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
           </label>
 
           <label>
             <span>{t('admin.organization.brandColor')}</span>
             <input
               type="text"
+              disabled={org.plan === 'basic'}
               value={brandColor}
               onChange={(e) => setBrandColor(e.target.value)}
               placeholder="#008952"

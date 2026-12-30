@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation, require_feature
 from app.api.deps import current_admin, current_organization_id
 from app.clock import utcnow
 from app.db import get_db
@@ -117,6 +118,7 @@ async def list_kiosks(db: AsyncSession = Depends(get_db), actor: User = Depends(
 @router.post("/admin/queue-kiosks", status_code=201)
 async def add_kiosk(payload: KioskSettings, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
                      org_id: uuid.UUID = Depends(current_organization_id)):
+    await check_creation(db, org_id, feature="kiosk_enabled")
     await active_org(db, org_id)
     await validate_queues(db, org_id, payload.queue_ids)
     item = QueueKiosk(organization_id=org_id, **payload.model_dump(), pairing_code=await new_code(db),
@@ -173,7 +175,7 @@ async def device(db: AsyncSession = Depends(get_db),
         QueueKiosk.deleted_at.is_(None)).with_for_update())
     if item is None:
         raise ServiceError("kiosk_not_paired", 401)
-    await active_org(db, item.organization_id)
+    require_feature(await active_org(db, item.organization_id), "kiosk_enabled")
     return item
 
 
@@ -184,7 +186,7 @@ async def pair(payload: PairInput, request: Request, db: AsyncSession = Depends(
         QueueKiosk.deleted_at.is_(None)).with_for_update())
     if item is None or item.pairing_expires_at is None or item.pairing_expires_at <= utcnow():
         raise ServiceError("kiosk_pairing_invalid", 404)
-    await active_org(db, item.organization_id)
+    require_feature(await active_org(db, item.organization_id), "kiosk_enabled")
     token = secrets.token_hex(32)
     item.token_digest = hashlib.sha256(token.encode()).hexdigest()
     item.pairing_code = item.pairing_expires_at = None

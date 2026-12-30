@@ -33,7 +33,7 @@ def admin_api_modules(path: str, method: str) -> tuple[str, ...] | None:
         return ("tv", "queues")
     if section == "organization" and method == "GET":
         return ADMIN_MODULES  # Basic branding/timezone, no attendance credentials.
-    if section in {"home", "problems", "audit-logs", "organization"}:
+    if section in {"home", "problems", "audit-logs", "organization", "usage", "digest"}:
         return None
     return ()
 

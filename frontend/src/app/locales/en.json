@@ -1,4 +1,30 @@
 {
+  "billing": {
+    "title": "Plan and limits",
+    "status": "Subscription status",
+    "active": "Active",
+    "trial": "Trial",
+    "expired": "Expired",
+    "until": "Trial until {{date}}",
+    "queues": "Queues",
+    "operators": "Operators",
+    "tv_screens": "TV screens",
+    "digest": "Daily Telegram report",
+    "chat": "Telegram Chat ID",
+    "time": "Delivery time",
+    "test": "Send test report",
+    "save": "Save",
+    "saved": "Settings saved",
+    "sent": "Test report sent",
+    "locked": "Available on Business and Network plans",
+    "limit": "Plan limit reached ({{limit}}). Upgrade to add more.",
+    "subscription_expired": "Subscription expired. Contact your administrator to renew.",
+    "plan_feature_unavailable": "Unavailable on your plan.",
+    "telegram_not_configured": "Telegram bot is not configured. Contact your administrator.",
+    "telegram_failed": "Delivery failed. Check the chat ID and bot access.",
+    "digest_chat_required": "Enter a numeric chat ID.",
+    "retry": "Retry"
+  },
   "app": {
     "title": "Online Queue"
   },
@@ -722,8 +748,9 @@
       },
       "plan": {
         "trial": "Trial",
-        "basic": "Basic",
-        "pro": "Pro"
+        "basic": "Start",
+        "pro": "Business",
+        "enterprise": "Network"
       },
       "form": {
         "title": "New organization",

@@ -133,3 +133,15 @@
   display: inline-flex; align-items: center; gap: 6px; margin: 6px 18px 0 0; font-size: 14px;
 }
 .ob-console .admin-tv-screens__create-queues input[type=radio] { margin: 0; }
+
+.ob-plan-status { color: var(--ob-muted); font-size: 13px; margin-top: 4px; }
+@media (min-width: 740px) {
+  .ob-console .modal:has(.ob-org-edit) { max-width: 680px; }
+  .ob-console .modal-form.ob-org-edit {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 18px;
+  }
+  .ob-org-edit .modal__field { min-width: 0; }
+  .ob-org-edit .modal__actions { grid-column: 1 / -1; }
+}

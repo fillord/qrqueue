@@ -1,3 +1,4 @@
+import Billing from './Billing'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -87,6 +88,7 @@ export default function AdminHomePage() {
       <h1>{t(isReady ? 'admin.home.readyTitle' : 'admin.home.welcomeTitle')}</h1>
       <p>{t(isReady ? 'admin.home.readyIntro' : 'admin.home.welcomeIntro')}</p>
     </header>
+      <Billing />
     {error && <div className="admin-home__refresh-error" role="alert">
       {t('admin.home.refreshError')} <button type="button" onClick={() => setRetry((n) => n + 1)}>{t('admin.home.retry')}</button>
     </div>}

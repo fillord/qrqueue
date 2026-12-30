@@ -20,6 +20,8 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
   const { t } = useTranslation()
   const [name, setName] = useState(initial.name)
   const [slug, setSlug] = useState(initial.slug)
+  const [hrOverride, setHrOverride] = useState<boolean>()
+  const [status, setStatus] = useState(initial.subscription_status ?? 'active')
   const [plan, setPlan] = useState(initial.plan)
   const [timezone, setTimezone] = useState(initial.timezone)
   const [language, setLanguage] = useState(initial.default_language)
@@ -34,11 +36,14 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
     event.preventDefault()
     setSubmitting(true)
     try {
-      await onSubmit({ name: name.trim(), slug: slug.trim(), plan, timezone: timezone.trim(),
-        default_language: language, logo_url: logoUrl.trim() || null,
-        brand_color: brandColor.trim() || null, one_ticket_per_org: oneTicketPerOrg,
+      await onSubmit({ name: name.trim(), slug: slug.trim(), plan, subscription_status: status, timezone: timezone.trim(),
+        default_language: language, one_ticket_per_org: oneTicketPerOrg,
+        ...(plan !== 'basic' && { logo_url: logoUrl.trim() || null, brand_color: brandColor.trim() || null }),
+        ...(hrOverride !== undefined && { hr_enabled: hrOverride }),
         video_large_upload_enabled: largeVideoUploads,
-        trial_ends_at: trialEndsAt ? new Date(trialEndsAt).toISOString() : null })
+        ...(trialEndsAt !== toLocalDateTime(initial.trial_ends_at) && {
+          trial_ends_at: trialEndsAt ? new Date(trialEndsAt).toISOString() : null,
+        }) })
     } finally { setSubmitting(false) }
   }
 
@@ -50,10 +55,16 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
         <input value={slug} onChange={(event) => setSlug(event.target.value)} required /></label>
       <label className="modal__field"><span>{t('admin.saOrganizations.columns.plan')}</span>
         <select value={plan} onChange={(event) => setPlan(event.target.value as Organization['plan'])}>
-          {(['trial', 'basic', 'pro'] as const).map((value) => <option key={value} value={value}>{t(`admin.saOrganizations.plan.${value}`)}</option>)}
+          {initial.plan === 'trial' && <option value="trial">{t('admin.saOrganizations.plan.trial')}</option>}
+          {(['basic', 'pro', 'enterprise'] as const).map((value) => <option key={value} value={value}>{t(`admin.saOrganizations.plan.${value}`)}</option>)}
         </select></label>
       <label className="modal__field"><span>{t('admin.organization.timezone')}</span>
         <input value={timezone} onChange={(event) => setTimezone(event.target.value)} required /></label>
+      <label className="modal__field"><span>{t('billing.status')}</span>
+        <select value={status} onChange={e => setStatus(e.target.value as typeof status)}>
+          {(['trial', 'active', 'expired'] as const).map(value =>
+            <option key={value} value={value}>{t('billing.' + value)}</option>)}
+        </select></label>
       <label className="modal__field"><span>{t('crud.trialEndsAt')}</span>
         <input type="datetime-local" value={trialEndsAt} onChange={(event) => setTrialEndsAt(event.target.value)} /></label>
       <label className="modal__field"><span>{t('admin.organization.defaultLanguage')}</span>
@@ -61,9 +72,14 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
           {(['kk', 'ru', 'en'] as const).map((value) => <option key={value} value={value}>{t(`language.${value}`)}</option>)}
         </select></label>
       <label className="modal__field"><span>{t('admin.organization.logoUrl')}</span>
-        <input value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} /></label>
+        <input disabled={plan === 'basic'} value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} /></label>
       <label className="modal__field"><span>{t('admin.organization.brandColor')}</span>
-        <input value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#008952" /></label>
+        <input disabled={plan === 'basic'} value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#008952" /></label>
+      <label className="modal__field modal__field--checkbox">
+        <input type="checkbox" checked={hrOverride ?? (plan === 'enterprise' && initial.plan !== 'enterprise' || !!initial.hr_enabled)}
+          onChange={event => setHrOverride(event.target.checked)} />
+        <span>{t('ob.hr')}</span>
+      </label>
       <label className="modal__field modal__field--checkbox"><input type="checkbox" checked={oneTicketPerOrg} onChange={(event) => setOneTicketPerOrg(event.target.checked)} />
         <span>{t('admin.organization.oneTicketPerOrg')}</span></label>
       <label className="modal__field modal__field--checkbox"><input type="checkbox" checked={largeVideoUploads} onChange={(event) => setLargeVideoUploads(event.target.checked)} />

@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../lib/apiError'
 import LoadError from '../../components/LoadError'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -36,7 +37,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
   const [createQueueSelectionMode, setCreateQueueSelectionMode] = useState<TvScreen['queue_selection_mode']>('all')
   const [createQueueIds, setCreateQueueIds] = useState<string[]>([])
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<boolean | string>(false)
   const [now, setNow] = useState(Date.now())
   const [expandedScreenId, setExpandedScreenId] = useState<string | null>(null)
   const [previewScreenId, setPreviewScreenId] = useState<string | null>(null)
@@ -92,8 +93,8 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
       setCreateQueueSelectionMode('all')
       setCreateQueueIds([])
       await load()
-    } catch {
-      setError(true)
+    } catch (err) {
+      setError(apiErrorMessage(err, t))
     } finally {
       setSubmitting(false)
     }
@@ -180,7 +181,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
       </form>
 
       {loadError && <LoadError retry={() => void load()} />}
-      {error && <p className="admin-tv-screens__error">{t('adminTv.error')}</p>}
+      {error && <p className="admin-tv-screens__error">{typeof error === 'string' ? error : t('adminTv.error')}</p>}
       {screens && screens.some((screen) => tvConnectionStatus(screen, now) === 'offline') &&
         <p className="admin-tv-screens__warning" role="status">
           {t('adminTv.connection.offlineCount', { count: screens.filter((screen) => tvConnectionStatus(screen, now) === 'offline').length })}

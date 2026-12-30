@@ -4,6 +4,8 @@ import { ApiError } from '../api/client'
 
 export function apiErrorMessage(err: unknown, t: TFunction): string {
   if (err instanceof ApiError) {
+    if (err.code === 'plan_limit_reached') return t('billing.limit', { limit: err.limit })
+    if (['subscription_expired', 'plan_feature_unavailable', 'telegram_not_configured', 'telegram_failed', 'digest_chat_required'].includes(err.code)) return t('billing.' + err.code)
     if (err.code === 'ticket_expired') return t('operator.errors.ticket_expired')
     if (err.code === 'active_tickets') return t('crud.activeTickets')
     if (err.code === 'attached_cabinets') return t('crud.attachedCabinets')

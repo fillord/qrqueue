@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import require_subscription
 from app.clock import local_date, utcnow
 from app.models.cabinet import Cabinet
 from app.models.client import Client
@@ -141,6 +142,7 @@ async def create_ticket(
     now: datetime | None = None,
     commit: bool = True,
 ) -> Ticket:
+    require_subscription(organization)
     # Client first serializes the organization-wide active-ticket limit
     # even when two requests target different queues.
     await _lock_client(db, client.id if client else None)

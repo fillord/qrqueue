@@ -1,3 +1,4 @@
+import { apiErrorMessage } from '../../lib/apiError'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -31,7 +32,7 @@ export default function AdminQueueKiosksPage() {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
     try { await action(); setNotice(t('queueKiosk.saved')); await load() }
-    catch { setError(t('queueKiosk.error')) }
+    catch (err) { setError(apiErrorMessage(err, t)) }
     finally { setBusy(false) }
   }
   return <div className="admin-page attendance-admin queue-kiosk-admin">

@@ -10,7 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import current_admin, current_organization_id, get_in_org_or_404
 from app.db import get_db
 from app.redis import get_redis
-from app.clock import utcnow
+from app.clock import utcnow, local_date
+from app.plans import require_feature, require_subscription, usage
+from app.schemas.organization import DigestSettings
+from app.services import digests
 from app.models.cabinet import Cabinet, CabinetOperator
 from app.models.enums import UserRole
 from app.models.organization import Organization
@@ -152,6 +155,36 @@ async def download_daily_report_route(
 
 
 # --- organization ---------------------------------------------------------
+
+
+@router.get("/usage")
+async def get_usage(db: AsyncSession = Depends(get_db),
+                    organization_id: uuid.UUID = Depends(current_organization_id)):
+    return await usage(db, await _get_organization(db, organization_id))
+
+
+@router.put("/digest")
+async def save_digest(payload: DigestSettings, db: AsyncSession = Depends(get_db),
+                      organization_id: uuid.UUID = Depends(current_organization_id)):
+    org = await _get_organization(db, organization_id)
+    require_feature(org, "telegram_digest")
+    if payload.digest_enabled:
+        require_subscription(org)
+        if not payload.digest_chat_id:
+            raise HTTPException(422, {"code": "digest_chat_required"})
+    org.digest_enabled = payload.digest_enabled
+    org.digest_chat_id = payload.digest_chat_id
+    org.digest_time = payload.digest_time
+    await db.commit()
+    return payload
+
+
+@router.post("/digest/test")
+async def test_digest(payload: DigestSettings | None = None, db: AsyncSession = Depends(get_db),
+                      organization_id: uuid.UUID = Depends(current_organization_id)):
+    org = await _get_organization(db, organization_id)
+    await digests.send(db, org, payload.digest_chat_id if payload else org.digest_chat_id, local_date(org.timezone))
+    return {"ok": True}
 
 
 @router.get("/organization", response_model=OrganizationOut)
@@ -629,6 +662,7 @@ async def get_analytics_route(
     organization_id: uuid.UUID = Depends(current_organization_id),
 ) -> dict:
     organization = await _get_organization(db, organization_id)
+    require_feature(organization, "advanced_analytics")
     if queue_id is not None:
         await get_in_org_or_404(db, Queue, queue_id, organization_id)
 

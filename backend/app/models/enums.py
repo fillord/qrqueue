@@ -11,6 +11,7 @@ class Plan(str, enum.Enum):
     trial = "trial"
     basic = "basic"
     pro = "pro"
+    enterprise = "enterprise"
 
 
 class UserRole(str, enum.Enum):

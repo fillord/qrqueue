@@ -156,7 +156,7 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
     try { rememberResult(await queueKioskApi.issue(token, pending), pending, station.id) }
     catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) onUnpair()
-      else if (cause instanceof ApiError && [404, 422, 429].includes(cause.status)) {
+      else if (cause instanceof ApiError && [403, 404, 422, 429].includes(cause.status)) {
         sessionStorage.removeItem(intentKey(station.id)); setIntent(null); setStage('choose')
         deadline.current = Date.now() + 60000
         setError(`errors.${cause.code}`); void load()
@@ -198,7 +198,7 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
       }
     }
   }
-  const translatedError = error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
+  const translatedError = error === 'errors.subscription_expired' ? t('billing.subscription_expired') : error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
   const canPrint = Boolean(receipt?.printing_enabled && station?.printing_enabled)
   const pageStyle = `@page { size: ${receipt?.paper_width || 80}mm ${receipt?.paper_width === 58 ? 190 : 150}mm; margin: 3mm; }`
   return <main className="queue-kiosk" lang={language} style={brandStyle(station)}>

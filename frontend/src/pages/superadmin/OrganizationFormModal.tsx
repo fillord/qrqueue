@@ -15,6 +15,7 @@ export default function OrganizationFormModal({
   const { t } = useTranslation()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
+  const [plan, setPlan] = useState<NonNullable<OrganizationCreatePayload['plan']>>('pro')
   const [template, setTemplate] = useState<NonNullable<OrganizationCreatePayload['template']>>('blank')
   const [submitting, setSubmitting] = useState(false)
 
@@ -25,7 +26,7 @@ export default function OrganizationFormModal({
     if (!canSubmit) return
     setSubmitting(true)
     try {
-      await onSubmit({ name: name.trim(), slug: slug.trim() || undefined, template })
+      await onSubmit({ name: name.trim(), slug: slug.trim() || undefined, template, plan })
     } finally {
       setSubmitting(false)
     }
@@ -49,6 +50,13 @@ export default function OrganizationFormModal({
           />
         </label>
 
+        <label className="modal__field">
+          <span>{t('admin.saOrganizations.columns.plan')}</span>
+          <select value={plan} onChange={e => setPlan(e.target.value as typeof plan)}>
+            {(['basic', 'pro', 'enterprise'] as const).map(value =>
+              <option key={value} value={value}>{t('admin.saOrganizations.plan.' + value)}</option>)}
+          </select>
+        </label>
         <label className="modal__field">
           <span>{t('admin.saOrganizations.form.template')}</span>
           <select value={template} onChange={(event) => setTemplate(event.target.value as NonNullable<OrganizationCreatePayload['template']>)}>

@@ -111,7 +111,7 @@ export default function SaOrganizationsPage() {
               { value: 'active', label: t('admin.users.active') }, { value: 'inactive', label: t('admin.users.inactive') },
               ...(includeArchived ? [{ value: 'archived', label: t('crud.archived') }] : []),
             ] },
-            { key: 'plan', label: t('admin.saOrganizations.columns.plan'), value: (item) => item.plan, options: ['trial', 'basic', 'pro'].map((value) => ({ value, label: t(`admin.saOrganizations.plan.${value}`) })) },
+            { key: 'plan', label: t('admin.saOrganizations.columns.plan'), value: (item) => item.plan, options: ['trial', 'basic', 'pro', 'enterprise'].map((value) => ({ value, label: t(`admin.saOrganizations.plan.${value}`) })) },
           ]}
           sorts={[
             { key: 'name', label: t('admin.saOrganizations.columns.name'), value: (item) => item.name },
@@ -139,7 +139,9 @@ export default function SaOrganizationsPage() {
                 <td>
                   <code>{org.slug}</code>
                 </td>
-                <td>{t(`admin.saOrganizations.plan.${org.plan}`)}</td>
+                <td>{t(`admin.saOrganizations.plan.${org.plan}`)}
+                  <div className="ob-plan-status">{t('billing.' + (org.subscription_status === 'trial' && org.trial_ends_at && Date.parse(org.trial_ends_at) <= Date.now() ? 'expired' : org.subscription_status ?? 'active'))}</div>
+                </td>
                 <td>
                   <StatusBadge
                     tone={org.is_active && !org.deleted_at ? 'success' : 'neutral'}

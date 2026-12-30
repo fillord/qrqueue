@@ -104,7 +104,7 @@ export default function OperatorQueuePage() {
           const code = (KNOWN_ACTION_ERRORS as readonly string[]).includes(err.code)
             ? err.code
             : 'unknown_error'
-          push(t(`operator.errors.${code}`))
+          push(err.code === 'subscription_expired' ? t('billing.subscription_expired') : t(`operator.errors.${code}`))
         } else {
           push(t('operator.errors.unknown_error'))
         }

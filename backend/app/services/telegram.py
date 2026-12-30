@@ -34,7 +34,7 @@ def enabled() -> bool:
 
 
 async def bot_call(method: str, payload: dict):
-    if not enabled():
+    if not settings.telegram_bot_token or (method != "sendMessage" and not enabled()):
         return None
     try:
         # httpx's INFO request logger contains the token in the URL: disable it.

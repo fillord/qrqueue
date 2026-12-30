@@ -6,6 +6,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
+from app.plans import check_creation
 from app.api.deps import current_admin, current_organization_id, get_in_org_or_404
 from app.config import settings
 from app.db import get_db
@@ -65,6 +66,7 @@ async def create_department(
     payload: DepartmentCreate, db: AsyncSession = Depends(get_db),
     actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id),
 ):
+    await check_creation(db, org_id)
     existing = await db.scalar(select(Department.id).where(
         Department.organization_id == org_id, Department.name == payload.name))
     if existing is not None:
@@ -84,6 +86,7 @@ async def import_department_schedules(
     request: Request, db: AsyncSession = Depends(get_db),
     actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id),
 ):
+    await check_creation(db, org_id)
     """Replace schedules only for departments named in the validated workbook."""
     content_length = request.headers.get("content-length")
     if content_length is not None and (not content_length.isdigit() or int(content_length) > MAX_IMPORT_BYTES):
@@ -180,6 +183,7 @@ async def create_schedule_item(
     db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
     org_id: uuid.UUID = Depends(current_organization_id),
 ):
+    await check_creation(db, org_id)
     await _department(db, department_id, org_id)
     item = DepartmentScheduleItem(department_id=department_id, **payload.model_dump())
     db.add(item)
@@ -258,6 +262,7 @@ async def create_youtube_media(
     payload: TVYoutubeCreate, db: AsyncSession = Depends(get_db),
     actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id),
 ):
+    await check_creation(db, org_id)
     try:
         kind, youtube_id = parse_youtube_url(payload.url)
     except ValueError as exc:
@@ -279,6 +284,7 @@ async def create_media(
     payload: TVMediaCreate, db: AsyncSession = Depends(get_db),
     actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id),
 ):
+    await check_creation(db, org_id)
     org = await db.get(Organization, org_id)
     max_bytes = _media_limit_bytes(org) if payload.mime_type.startswith("video/") else 10 * 1024 * 1024
     if payload.size_bytes > max_bytes:

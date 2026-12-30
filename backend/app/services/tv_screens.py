@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation
 from app.clock import utcnow
 from app.models.enums import AuditActorType
 from app.models.organization import Organization
@@ -77,6 +78,7 @@ async def _generate_pairing_code(db: AsyncSession) -> str:
 async def create_tv_screen(
     db: AsyncSession, organization: Organization, payload: TVScreenCreate, actor: User
 ) -> TVScreen:
+    await check_creation(db, organization.id, "tv_screens")
     code = await _generate_pairing_code(db)
     selected_media_ids = await _checked_media_ids(db, organization.id, payload.selected_media_ids)
     selected_queue_ids = await _checked_queue_ids(db, organization.id, payload.selected_queue_ids)

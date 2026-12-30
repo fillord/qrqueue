@@ -311,7 +311,8 @@ export interface Organization {
   default_language: 'kk' | 'ru' | 'en'
   logo_url: string | null
   brand_color: string | null
-  plan: 'trial' | 'basic' | 'pro'
+  plan: 'trial' | 'basic' | 'pro' | 'enterprise'
+  subscription_status?: 'active' | 'trial' | 'expired'
   trial_ends_at: string | null
   one_ticket_per_org: boolean
   is_active: boolean

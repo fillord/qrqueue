@@ -5,6 +5,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation
 from app.clock import local_date, utcnow
 from app.models.cabinet import Cabinet
 from app.models.enums import AuditActorType, QueueStatus, TicketStatus
@@ -30,6 +31,7 @@ async def create_queue_record(
     presence_timeout_min: int | None = None,
     daily_ticket_limit: int | None = None,
 ) -> Queue:
+    await check_creation(db, organization.id, "queues")
     kwargs = dict(
         organization_id=organization.id,
         name=name,
@@ -179,6 +181,7 @@ async def archive_queue(db: AsyncSession, queue: Queue, actor: User) -> None:
 
 
 async def restore_queue(db: AsyncSession, queue: Queue, actor: User) -> Queue:
+    await check_creation(db, queue.organization_id, "queues")
     queue.deleted_at = None
     queue.is_active = False
     queue.status = QueueStatus.closed

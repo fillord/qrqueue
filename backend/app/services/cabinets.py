@@ -7,6 +7,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation
 from app.clock import utcnow
 from app.models.cabinet import Cabinet, CabinetOperator
 from app.models.enums import AuditActorType, CabinetStatus, QueueStatus, TicketStatus, UserRole
@@ -26,6 +27,7 @@ OPERATOR_CABINET_TTL_SECONDS = 12 * 60 * 60
 async def create_cabinet(
     db: AsyncSession, organization: Organization, payload: CabinetCreate, actor: User
 ) -> Cabinet:
+    await check_creation(db, organization.id)
     if payload.queue_id is not None:
         queue = await db.get(Queue, payload.queue_id)
         if queue is not None:

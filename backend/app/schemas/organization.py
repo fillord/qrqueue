@@ -1,11 +1,23 @@
 import uuid
-from datetime import datetime
-from typing import Literal
+from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import AfterValidator, BaseModel, Field
 from app.schemas.validation import Name, Timezone, Color, PatchModel
 
 from app.models.enums import Language, Plan
+
+
+TrialEnd = Annotated[datetime, AfterValidator(
+    lambda dt: dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+)]
+SubscriptionStatus = Literal["trial", "active", "expired"]
+
+
+class DigestSettings(BaseModel):
+    digest_enabled: bool = False
+    digest_chat_id: str | None = Field(default=None, pattern=r"^-?[1-9][0-9]{0,18}$")
+    digest_time: str = Field(default="18:00", pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 
 
 class OrganizationCreate(BaseModel):
@@ -17,7 +29,9 @@ class OrganizationCreate(BaseModel):
     logo_url: str | None = None
     brand_color: Color | None = None
     plan: Plan = Plan.trial
-    trial_ends_at: datetime | None = None
+    subscription_status: SubscriptionStatus = "trial"
+    hr_enabled: bool | None = None
+    trial_ends_at: TrialEnd | None = None
     one_ticket_per_org: bool = False
 
 
@@ -30,7 +44,8 @@ class OrganizationUpdate(PatchModel):
     logo_url: str | None = None
     brand_color: Color | None = None
     plan: Plan | None = None
-    trial_ends_at: datetime | None = None
+    subscription_status: SubscriptionStatus | None = None
+    trial_ends_at: TrialEnd | None = None
     one_ticket_per_org: bool | None = None
     is_active: bool | None = None
     hr_enabled: bool | None = None
@@ -60,6 +75,7 @@ class OrganizationOut(BaseModel):
     logo_url: str | None
     brand_color: str | None
     plan: Plan
+    subscription_status: SubscriptionStatus
     trial_ends_at: datetime | None
     one_ticket_per_org: bool
     is_active: bool

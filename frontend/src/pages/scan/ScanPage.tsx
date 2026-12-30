@@ -104,7 +104,7 @@ export default function ScanPage() {
 
     return (
       <div className="scan-page scan-page--error">
-        <p className="scan-page__message">{t(`scan.errors.${key}`)}</p>
+        <p className="scan-page__message">{errorCode === 'subscription_expired' ? t('billing.subscription_expired') : t(`scan.errors.${key}`)}</p>
         {key === 'token_expired' && <p className="scan-page__hint">{t('scan.hints.rescan')}</p>}
         {options && !['token_invalid', 'token_expired', 'token_not_yet_valid', 'queue_unavailable'].includes(key) &&
           <button className="scan-page__back" type="button" onClick={() => setErrorCode(null)}>{t('scan.choose.back')}</button>}

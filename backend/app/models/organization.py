@@ -1,6 +1,6 @@
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, false, DateTime, Enum, Float, Integer, String, Text
+from sqlalchemy import Date, Boolean, false, DateTime, Enum, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, UUIDPkMixin
@@ -23,6 +23,11 @@ class Organization(UUIDPkMixin, Base):
         Enum(Plan, name="plan", values_callable=lambda e: [i.value for i in e]),
         nullable=False,
     )
+    subscription_status: Mapped[str] = mapped_column(String(10), server_default="active", default="active")
+    digest_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
+    digest_chat_id: Mapped[str | None] = mapped_column(String(32))
+    digest_time: Mapped[str] = mapped_column(String(5), server_default="18:00", default="18:00")
+    digest_last_sent_date: Mapped[date | None] = mapped_column(Date)
     trial_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     one_ticket_per_org: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

@@ -1,3 +1,4 @@
+import { ApiError } from '../../api/client'
 import LoadError from '../../components/LoadError'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +20,7 @@ export default function AdminAnalyticsPage() {
   const [queueId, setQueueId] = useState('')
   const [data, setData] = useState<Analytics | null>(null)
   const [loading, setLoading] = useState(true)
+  const [locked, setLocked] = useState(false)
   const [error, setError] = useState(false)
 
   useEffect(() => {
@@ -30,9 +32,11 @@ export default function AdminAnalyticsPage() {
     setError(false)
     getAnalytics({ from, to, queueId: queueId || undefined })
       .then(setData)
-      .catch(() => setError(true))
+      .catch(err => err instanceof ApiError && err.code === 'plan_feature_unavailable' ? setLocked(true) : setError(true))
       .finally(() => setLoading(false))
   }, [retry, from, to, queueId])
+
+  if (locked) return <div className="admin-page"><h1>{t('admin.analytics.title')}</h1>{t('billing.locked')}</div>
 
   const weekdayLabels = WEEKDAY_KEYS.map((key) => t(`admin.analytics.weekdays.${key}`))
 

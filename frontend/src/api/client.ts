@@ -3,6 +3,7 @@ import i18n from 'i18next'
 export class ApiError extends Error {
   status: number
   code: string
+  limit?: number
   ticketId?: string
   row?: number
   lastKind?: 'in' | 'out'
@@ -27,7 +28,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-async function parseErrorDetail(response: Response): Promise<{ code: string; ticketId?: string; row?: number; lastKind?: 'in' | 'out'; retryAt?: string; employeeName?: string }> {
+async function parseErrorDetail(response: Response): Promise<{ code: string; limit?: number; ticketId?: string; row?: number; lastKind?: 'in' | 'out'; retryAt?: string; employeeName?: string }> {
   try {
     const body: unknown = await response.json()
     const detail = isRecord(body) ? body.detail : undefined
@@ -42,7 +43,7 @@ async function parseErrorDetail(response: Response): Promise<{ code: string; tic
       const lastKind = detail.last_kind === 'in' || detail.last_kind === 'out' ? detail.last_kind : undefined
       const retryAt = typeof detail.retry_at === 'string' ? detail.retry_at : undefined
       const employeeName = typeof detail.employee_name === 'string' ? detail.employee_name : undefined
-      return { code, ticketId, row, lastKind, retryAt, employeeName }
+      return { code, limit: typeof detail.limit === 'number' ? detail.limit : undefined, ticketId, row, lastKind, retryAt, employeeName }
     }
   } catch {
     // response body wasn't JSON — fall through to the generic code
@@ -58,14 +59,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
-    const { code, ticketId, row, lastKind, retryAt, employeeName } = await parseErrorDetail(response)
+    const { code, limit, ticketId, row, lastKind, retryAt, employeeName } = await parseErrorDetail(response)
     if (response.status === 401 && !new Headers(init?.headers).has('X-Queue-Kiosk-Token')) {
       window.dispatchEvent(new Event('api:unauthorized'))
     }
     if (response.status === 403 && code === 'module_access_denied') {
       window.dispatchEvent(new Event('api:permissions-changed'))
     }
-    throw new ApiError(response.status, code, ticketId, row, { lastKind, retryAt, employeeName })
+    const error = new ApiError(response.status, code, ticketId, row, { lastKind, retryAt, employeeName })
+    error.limit = limit
+    throw error
   }
 
   if (response.status === 204) {

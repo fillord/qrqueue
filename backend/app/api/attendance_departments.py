@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation
 from app.api.deps import current_admin, current_hr_organization_id
 from app.db import get_db
 from app.models.attendance import AttendanceDepartment, Employee
@@ -69,6 +70,7 @@ async def list_departments(db: AsyncSession = Depends(get_db), actor: User = Dep
 @router.post("", status_code=201)
 async def create_department(payload: DepartmentCreate, db: AsyncSession = Depends(get_db),
                             actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_hr_organization_id)):
+    await check_creation(db, org_id)
     await lock_organization(db, org_id)
     await check_name(db, org_id, payload.name)
     item = AttendanceDepartment(organization_id=org_id, name=payload.name, is_active=True)

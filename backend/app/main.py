@@ -88,6 +88,11 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(_schedule_worker_loop()),
     ]
     from app.services.telegram import enabled as telegram_enabled
+    if settings.telegram_bot_token:
+        from app.services.digests import digest_loop
+        worker_tasks.append(asyncio.create_task(digest_loop()))
+    else:
+        logger.info("Daily digests disabled: telegram_not_configured")
     if telegram_enabled():
         from app.workers.telegram import polling_loop, reminder_loop
         worker_tasks.extend([asyncio.create_task(polling_loop(redis_client)),

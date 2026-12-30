@@ -68,7 +68,8 @@ export default function RegistrarPage() {
       const code = err instanceof ApiError && (KNOWN_ERRORS as readonly string[]).includes(err.code)
         ? err.code
         : 'unknown_error'
-      setError(t(`registrar.errors.${code}`))
+      setError(err instanceof ApiError && err.code === 'subscription_expired'
+        ? t('billing.subscription_expired') : t(`registrar.errors.${code}`))
     } finally {
       setBusyQueueId(null)
     }

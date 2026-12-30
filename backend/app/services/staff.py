@@ -5,6 +5,7 @@ from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.plans import check_creation
 from app.models.enums import AuditActorType, UserRole
 from app.models.ticket import Ticket
 from app.models.enums import TicketStatus
@@ -26,6 +27,7 @@ async def create_org_user(
     actor: User,
     admin_modules: list[str] | None = None,
 ) -> User:
+    await check_creation(db, organization_id, "operators" if role == UserRole.operator else None)
     if admin_modules is not None and (actor.role != UserRole.superadmin or role != UserRole.org_admin):
         raise HTTPException(status_code=422, detail="Modules apply only to organization administrators")
     existing = await db.execute(select(User).where(User.email == email))
@@ -65,6 +67,8 @@ async def update_org_user(
     changes: dict,
     actor: User,
 ) -> User:
+    if changes.get("role") == UserRole.operator and user.role != UserRole.operator:
+        await check_creation(db, user.organization_id, "operators")
     if "admin_modules" in changes:
         if actor.role != UserRole.superadmin or changes.get("role", user.role) != UserRole.org_admin:
             raise HTTPException(status_code=422, detail="Modules apply only to organization administrators")
@@ -134,6 +138,7 @@ async def archive_org_user(db: AsyncSession, user: User, actor: User) -> None:
 
 
 async def restore_org_user(db: AsyncSession, user: User, actor: User) -> User:
+    await check_creation(db, user.organization_id, "operators" if user.role == UserRole.operator else None)
     user.deleted_at = None
     user.is_active = False  # An explicit activation is required before sign-in.
     user.auth_version += 1

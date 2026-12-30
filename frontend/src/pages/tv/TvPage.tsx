@@ -54,9 +54,9 @@ function LiveQrCode({ token, hall = false }: { token: string | null; hall?: bool
     if (!token || !canvasRef.current) return
     const canvas = canvasRef.current
     const url = `${window.location.origin}/q?t=${encodeURIComponent(token)}${hall ? '&mode=hall' : ''}`
-    void QRCode.toCanvas(canvas, url, { width: 480, margin: 1 }).then(() => {
-      // qrcode writes fixed inline dimensions; let the TV layout scale the
-      // 480px drawing down on narrower or portrait screens.
+    // Draw whole modules. The white card provides the quiet zone outside the canvas.
+    void QRCode.toCanvas(canvas, url, { scale: 8, margin: 0, errorCorrectionLevel: 'L' }).then(() => {
+      // Let the viewport size the canvas instead of qrcode’s inline dimensions.
       canvas.style.removeProperty('width')
       canvas.style.removeProperty('height')
     })
@@ -158,17 +158,13 @@ function QueueBoard({ state, qrToken, preview, controls, children }: BoardProps)
             )}
           </div>
           <div className="board-side">
-            <div className="board-previous">
-              <div>{t('tv.screen.previousCall')}</div>
-              {previous ? (
-                <>
-                  <CallNumbers call={previous} />
-                  {hall && <div className="board-name">{previous.queue_name}</div>}
-                </>
-              ) : (
-                <strong>—</strong>
-              )}
-            </div>
+            {previous && (
+              <div className="board-previous">
+                <div>{t('tv.screen.previousCall')}</div>
+                <CallNumbers call={previous} />
+                {hall && <div className="board-name">{previous.queue_name}</div>}
+              </div>
+            )}
             {queues.length > 0 && (
               <aside className={hall ? 'tv-screen__hall-qr board-qr' : 'board-qr'}>
                 {qrToken && <LiveQrCode token={qrToken} hall={hall} />}

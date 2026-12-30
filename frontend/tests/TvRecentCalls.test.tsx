@@ -1,3 +1,4 @@
+import QRCode from 'qrcode'
 import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -44,6 +45,19 @@ it('shows the last two calls while retaining older active calls on a single-queu
   expect(recent.getByText('A002')).toBeTruthy()
   expect(screen.getByText('A001')).toBeTruthy()
   expect(document.querySelector('canvas.tv-screen__qr-canvas')).toBeTruthy()
+})
+
+it('keeps a low-density hall QR without reserving space for an absent previous call', () => {
+  const state = { ...baseState, is_hall_screen: true, recent_calls: [] }
+  vi.mocked(useTvState).mockReturnValue({ state, loading: false, rejected: false, offline: false })
+  render(<MemoryRouter><TvPage /></MemoryRouter>)
+
+  expect(document.querySelector('.board-previous')).toBeNull()
+  expect(QRCode.toCanvas).toHaveBeenCalledWith(
+    document.querySelector('.board-qr canvas'),
+    window.location.origin + '/q?t=qr-token&mode=hall',
+    expect.objectContaining({ errorCorrectionLevel: 'L' }),
+  )
 })
 
 it('labels recent calls with their queues on a hall TV', () => {

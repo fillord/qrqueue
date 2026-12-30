@@ -29,7 +29,7 @@ html:has(.ob-tv), body:has(.ob-tv) { overflow: hidden; }
   padding: .4vw .8vw;
 }
 .board-controls .tv-screen__voice-menu { top: calc(100% + 8px); bottom: auto; color: var(--ob-text); }
-.board-calls { display: grid; grid-template-columns: minmax(0, 1fr) 25vw; gap: 2vw; flex: 1; min-height: 0; padding: 1vh 0 4vh; }
+.board-calls { display: grid; grid-template-columns: minmax(0, 1fr) 20vw; gap: 2vw; flex: 1; min-height: 0; padding-bottom: 2vh; }
 .board-hero { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; font-size: 2.2vw; gap: 1.6vh; font-weight: 500; }
 .board-live { display: flex; align-items: center; gap: 1vw; }
 .board-live::before { content: ""; width: 1vw; height: 1vw; border-radius: 50%; background: var(--ob-accent-dark); }
@@ -38,24 +38,62 @@ html:has(.ob-tv), body:has(.ob-tv) { overflow: hidden; }
 .board-numbers span { color: #71717a; font-size: .64em; letter-spacing: 0; }
 .board-hero .board-numbers { --size: min(10.7vw, 19vh); }
 .board-hero .board-numbers b { color: var(--ob-accent-dark); }
-.board-side { display: flex; flex-direction: column; justify-content: center; gap: 1.5vh; min-height: 0; }
-.board-previous, .board-side .board-qr { padding: 1.9vh 1.5vw; border-radius: 1.3vw; font-size: 1.3vw; }
-.board-previous { background: #242427; color: #babac2; }
-.board-previous .board-numbers { --size: 3.32vw; color: white; margin-block: .6vh; }
+.board-side {
+  --qr-size: clamp(168px, 22vh, 256px);
+  --qr-padding: clamp(12px, 1.5vh, 14px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1.2vh;
+  min-height: 0;
+}
+.board-previous {
+  background: #242427;
+  color: #babac2;
+  padding: 1vh 1vw;
+  border-radius: 1.2vw;
+  font-size: 1.18vw;
+  line-height: 1.2;
+  text-align: center;
+}
+.board-previous .board-numbers {
+  --size: 2.7vw;
+  justify-content: center;
+  color: white;
+  line-height: 1.12;
+}
 .board-side .board-qr {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 1.4vw;
+  gap: var(--qr-padding);
+  padding: var(--qr-padding);
+  border: 0;
+  border-radius: 1.2vw;
   background: white;
   color: var(--ob-text);
+  font-size: 1.38vw;
+  line-height: 1.15;
   font-weight: 650;
-  font-size: 1.6vw;
-  text-align: left;
-  width: auto;
-  flex-direction: row;
-  border: 0;
+  text-align: center;
 }
-.board-qr .tv-screen__qr-canvas { display: block; width: 14vh; height: 14vh; max-width: none; padding: 0; border-radius: 0; }
+.board-qr canvas + span { white-space: nowrap; }
+.board-qr .tv-screen__qr-canvas {
+  display: block;
+  flex: none;
+  width: var(--qr-size);
+  height: var(--qr-size);
+  /* Keep both axes on whole CSS pixels, with the clamp fallback for older TVs. */
+  width: round(down, var(--qr-size), 1px);
+  height: round(down, var(--qr-size), 1px);
+  max-width: none;
+  padding: 0;
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+@media (max-height: 709px) {
+  .board-side { --qr-size: 22vh; --qr-padding: 1.5vh; }
+}
 .board-sheet {
   display: grid;
   flex-shrink: 0;

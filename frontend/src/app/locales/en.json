@@ -117,7 +117,7 @@
     "joining": "Joining the queue…",
     "choose": {
       "title": "Choose a queue",
-      "hint": "Your ticket will be issued after you choose. These queues belong to this display.",
+      "hint": "Select a service to get a ticket.",
       "back": "Choose another queue"
     },
     "hints": {
@@ -1432,6 +1432,8 @@
     }
   },
   "ob": {
+    "wait": "Wait time",
+    "hr": "HR / Attendance",
     "missed": "If you are here, ask an operator to put you back in the queue.",
     "waiting": "Waiting to be called",
     "called": "You’re being called",

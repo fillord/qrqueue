@@ -14,9 +14,9 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_admin, current_organization_id
-from app.clock import local_date, utcnow
+from app.clock import utcnow
 from app.db import get_db
-from app.models.enums import AuditActorType, QueueStatus, TicketSource, TicketStatus
+from app.models.enums import AuditActorType, TicketSource, TicketStatus
 from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.queue_kiosk import QueueKiosk, QueueKioskIssue
@@ -25,7 +25,7 @@ from app.models.user import User
 from app.redis import get_redis
 from app.services.audit import log_action
 from app.services.errors import ServiceError
-from app.services.queue_availability import within_schedule
+from app.services.scan import queue_options
 from app.services.rate_limit import client_ip, enforce_rate_limit
 from app.services.realtime import publish_event
 from app.services.tickets import create_ticket
@@ -198,19 +198,15 @@ async def pair(payload: PairInput, request: Request, db: AsyncSession = Depends(
 async def state(item: QueueKiosk = Depends(device), db: AsyncSession = Depends(get_db)):
     org = await active_org(db, item.organization_id)
     now = utcnow()
-    today = local_date(org.timezone, now)
-    entries = []
-    for queue in await db.scalars(select(Queue).where(Queue.id.in_(item.queue_ids),
-            Queue.organization_id == org.id, Queue.deleted_at.is_(None), Queue.is_active.is_(True)).order_by(Queue.name)):
-        issued = queue.last_ticket_number if queue.counter_date == today else 0
-        reason = ("queue_closed" if queue.status == QueueStatus.closed else
-                  "queue_paused" if queue.status == QueueStatus.paused else
-                  "outside_schedule" if not await within_schedule(db, queue, today, now, org.timezone) else
-                  "daily_limit_reached" if queue.daily_ticket_limit is not None and issued >= queue.daily_ticket_limit else None)
-        entries.append({"id": queue.id, "name": queue.name, "unavailable_reason": reason})
+    queues = await db.scalars(select(Queue).where(
+        Queue.id.in_(item.queue_ids), Queue.organization_id == org.id,
+        Queue.deleted_at.is_(None), Queue.is_active.is_(True)
+    ).order_by(Queue.name))
+    entries = await queue_options(db, list(queues), org, now)
     item.last_seen_at = now
     await db.commit()
     return {"id": item.id, "name": item.name, "organization_name": org.name,
+            "brand_color": org.brand_color, "logo_url": org.logo_url,
             "language": item.language, "printing_enabled": item.printing_enabled,
             "paper_width": item.paper_width, "queues": entries}
 

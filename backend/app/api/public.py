@@ -31,7 +31,7 @@ from app.schemas.public import (
 from app.services import notifications
 from app.services.scan import ScanError
 from app.services.scan import scan as scan_service
-from app.services.scan import queue_unavailability
+from app.services.scan import queue_options
 from app.services.hall_scan import hall_queues
 from app.services.qr_tokens import QRTokenError, issue_selection, verify_screen
 from app.services.rate_limit import client_ip, enforce_rate_limit
@@ -73,9 +73,8 @@ async def scan_options_route(
     organization = await db.get(Organization, screen.organization_id)
     now = utcnow()
     return {"organization_name": organization.name, "selection_token": issue_selection(screen.id),
-            "queues": [{"id": queue.id, "name": queue.name, "status": queue.status,
-                        "unavailable_reason": await queue_unavailability(db, queue, organization, now)}
-                       for queue in queues]}
+            "brand_color": organization.brand_color, "logo_url": organization.logo_url,
+            "queues": await queue_options(db, queues, organization, now)}
 
 
 @router.post("/scan", response_model=TicketSummaryOut, status_code=status.HTTP_201_CREATED)

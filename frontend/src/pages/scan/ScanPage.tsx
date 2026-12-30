@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 
+import { usePageBrand } from '../../app/branding'
+import ServiceCard from '../../components/ServiceCard'
 import { ApiError } from '../../api/client'
 import { getMyTickets, getScanOptions, scan } from '../../api/public'
 import type { ScanOptions } from '../../api/types'
@@ -35,6 +37,7 @@ export default function ScanPage() {
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [options, setOptions] = useState<ScanOptions | null>(null)
   const [joining, setJoining] = useState(false)
+  usePageBrand(options)
   const startedRef = useRef(false)
 
   const joinQueue = useCallback(async (scanToken: string, queueId?: string) => {
@@ -111,14 +114,13 @@ export default function ScanPage() {
 
   if (options) {
     return <div className="scan-page scan-page--choose">
-      <p className="scan-page__eyebrow">{options.organization_name}</p>
       <h1>{t('scan.choose.title')}</h1>
       <p className="scan-page__hint">{t('scan.choose.hint')}</p>
       <div className="scan-page__queues">
-        {options.queues.map((queue) => <button key={queue.id} type="button" disabled={joining || queue.unavailable_reason !== null} onClick={() => void joinQueue(options.selection_token, queue.id)}>
-          <span>{queue.name}</span>
-          {queue.unavailable_reason && <small>{t(`scan.errors.${queue.unavailable_reason}`)}</small>}
-        </button>)}
+        {options.queues.map(queue => (
+          <ServiceCard key={queue.id} queue={queue} disabled={joining}
+            onSelect={() => void joinQueue(options.selection_token, queue.id)} />
+        ))}
       </div>
       {joining && <p role="status">{t('scan.joining')}</p>}
     </div>

@@ -14,6 +14,7 @@ from app.api.deps import current_user, organization_is_active
 from app.config import settings
 from app.db import get_db
 from app.models.enums import AuditActorType, UserRole
+from app.models.organization import Organization
 from app.models.user import User
 from app.models.user_profile_photo import UserProfilePhoto
 from app.redis import get_redis
@@ -185,9 +186,20 @@ async def logout(response: Response) -> dict:
     return {"ok": True}
 
 
+async def _profile(db: AsyncSession, user: User) -> UserOut:
+    profile = UserOut.model_validate(user)
+    if user.organization_id:
+        org = await db.get(Organization, user.organization_id)
+        if org is not None:
+            profile.brand_color = org.brand_color
+            profile.logo_url = org.logo_url
+            profile.hr_enabled = org.hr_enabled
+    return profile
+
+
 @router.get("/me", response_model=UserOut)
-async def me(user: User = Depends(current_user)) -> User:
-    return user
+async def me(user: User = Depends(current_user), db: AsyncSession = Depends(get_db)) -> UserOut:
+    return await _profile(db, user)
 
 
 @router.patch("/me/assistant", response_model=UserOut)
@@ -195,7 +207,7 @@ async def update_my_assistant(
     payload: ProfileAssistantUpdate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     changed = (
         user.assistant_enabled != payload.assistant_enabled
         or user.assistant_ai_enabled != payload.assistant_ai_enabled
@@ -217,7 +229,7 @@ async def update_my_assistant(
             },
         )
         await db.commit()
-    return user
+    return await _profile(db, user)
 
 
 @router.patch("/me/name", response_model=UserOut)
@@ -225,7 +237,7 @@ async def update_my_name(
     payload: ProfileNameUpdate,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     name = payload.full_name.strip()
     if len(name) < 2:
         raise HTTPException(status_code=422, detail={"code": "invalid_profile_name"})
@@ -235,7 +247,7 @@ async def update_my_name(
                          action="user.profile_updated", entity_type="user", entity_id=user.id,
                          organization_id=user.organization_id, payload={"full_name": name})
         await db.commit()
-    return user
+    return await _profile(db, user)
 
 
 @router.post("/me/password", response_model=UserOut)
@@ -245,7 +257,7 @@ async def update_my_password(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     await enforce_rate_limit(redis, scope="profile-password", key=str(user.id), limit=5)
     if not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(status_code=400, detail={"code": "invalid_current_password"})
@@ -258,7 +270,7 @@ async def update_my_password(
                      organization_id=user.organization_id)
     await db.commit()
     _set_session_cookie(response, user)
-    return user
+    return await _profile(db, user)
 
 
 @router.patch("/me/email", response_model=UserOut)
@@ -268,7 +280,7 @@ async def update_my_email(
     db: AsyncSession = Depends(get_db),
     redis: Redis = Depends(get_redis),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     if user.role != UserRole.superadmin:
         raise HTTPException(status_code=403, detail={"code": "email_managed_by_admin"})
     await enforce_rate_limit(redis, scope="profile-email", key=str(user.id), limit=5)
@@ -276,7 +288,7 @@ async def update_my_email(
         raise HTTPException(status_code=400, detail={"code": "invalid_current_password"})
     email = str(payload.email).strip().lower()
     if email == user.email.lower():
-        return user
+        return await _profile(db, user)
     existing = await db.scalar(select(User.id).where(User.email == email, User.id != user.id))
     if existing is not None:
         raise HTTPException(status_code=409, detail={"code": "email_in_use"})
@@ -291,7 +303,7 @@ async def update_my_email(
         await db.rollback()
         raise HTTPException(status_code=409, detail={"code": "email_in_use"}) from None
     _set_session_cookie(response, user)
-    return user
+    return await _profile(db, user)
 
 
 @router.get("/me/photo")
@@ -311,7 +323,7 @@ async def update_my_photo(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     content_type = request.headers.get("content-type", "").split(";")[0].lower()
     if content_type not in {"image/jpeg", "image/png", "image/webp"}:
         raise HTTPException(status_code=415, detail={"code": "invalid_photo_type"})
@@ -348,14 +360,14 @@ async def update_my_photo(
                      action="user.photo_updated", entity_type="user", entity_id=user.id,
                      organization_id=user.organization_id)
     await db.commit()
-    return user
+    return await _profile(db, user)
 
 
 @router.delete("/me/photo", response_model=UserOut)
 async def delete_my_photo(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(current_user),
-) -> User:
+) -> UserOut:
     photo = await db.get(UserProfilePhoto, user.id)
     if photo is not None:
         await db.delete(photo)
@@ -365,4 +377,4 @@ async def delete_my_photo(
                          action="user.photo_removed", entity_type="user", entity_id=user.id,
                          organization_id=user.organization_id)
         await db.commit()
-    return user
+    return await _profile(db, user)

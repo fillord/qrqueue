@@ -20,6 +20,8 @@ class ScanOptionsRequest(BaseModel):
 
 
 class ScanOption(BaseModel):
+    waiting_count: int | None = None
+    estimated_wait_seconds: int | None = None
     id: uuid.UUID
     name: str
     status: QueueStatus
@@ -27,6 +29,8 @@ class ScanOption(BaseModel):
 
 
 class ScanOptionsOut(BaseModel):
+    brand_color: str | None = None
+    logo_url: str | None = None
     organization_name: str
     selection_token: str
     queues: list[ScanOption]
@@ -48,6 +52,9 @@ class CabinetInfo(BaseModel):
 
 
 class TicketDetailOut(TicketSummaryOut):
+    brand_color: str | None = None
+    logo_url: str | None = None
+    started_at: datetime | None = None
     organization_name: str
     queue_name: str
     position: int | None

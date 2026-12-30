@@ -61,3 +61,50 @@ it('lets the visitor choose another queue after a daily-limit rejection', async 
   fireEvent.click(await screen.findByRole('button', { name: 'Choose another queue' }))
   expect(await screen.findByRole('heading', { name: 'Choose a queue' })).toBeTruthy()
 })
+
+it('shows the available queue estimate, disables closed services and preserves the scoped selection', async () => {
+  vi.mocked(getScanOptions).mockResolvedValue({
+    organization_name: 'Clinic',
+    selection_token: 'choice',
+    queues: [
+      {
+        id: '1',
+        name: 'Payments',
+        status: 'open',
+        waiting_count: 7,
+        estimated_wait_seconds: 420,
+        unavailable_reason: null,
+      },
+      {
+        id: '2',
+        name: 'Support',
+        status: 'open',
+        waiting_count: 0,
+        estimated_wait_seconds: null,
+        unavailable_reason: 'outside_schedule',
+      },
+    ],
+  })
+  vi.mocked(scan).mockResolvedValue({
+    id: 't',
+    queue_id: '1',
+    display_number: 'P-007',
+    status: 'waiting',
+    created_at: '',
+  })
+  render(
+    <MemoryRouter initialEntries={['/q?t=x&mode=hall']}>
+      <Routes>
+        <Route path="/q" element={<ScanPage />} />
+        <Route path="/t/t" element={<p>Joined</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+  const open = await screen.findByRole('button', { name: 'Payments' })
+  expect(open.textContent).toContain('7')
+  expect(open.textContent).toContain('≈ ' + i18n.t('ticket.pass.minutes', { count: 7 }))
+  expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Support' }).disabled).toBe(true)
+  fireEvent.click(open)
+  expect(await screen.findByText('Joined')).toBeTruthy()
+  expect(scan).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ queue_id: '1', token: 'choice' }))
+})

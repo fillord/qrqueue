@@ -3,6 +3,10 @@ import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
 import { queueKioskApi, type KioskIntent, type KioskReceipt, type KioskState } from '../../api/queueKiosk'
 import './queue-kiosk.css'
+import { brandStyle } from '../../app/branding'
+import QueueMark from '../../components/QueueMark'
+import LanguageSwitcher from '../../components/LanguageSwitcher'
+import ServiceCard from '../../components/ServiceCard'
 
 const TOKEN_KEY = 'queue.kiosk.deviceToken'
 const intentKey = (id: string) => `queue.kiosk.intent.${id}`
@@ -24,6 +28,7 @@ export default function QueueKioskPage() {
   }, [])
   if (token) return <KioskSession key={token} token={token} onUnpair={unpair} />
   return <main className="queue-kiosk"><div className="queue-kiosk__screen queue-kiosk__center">
+    <header className="queue-kiosk__header"><QueueMark/><strong>OmniBook</strong><LanguageSwitcher/></header>
     <h1>{t('queueKiosk.pairTitle')}</h1><p>{t('queueKiosk.pairHint')}</p>
     <form className="queue-kiosk__pair" onSubmit={async event => {
       event.preventDefault()
@@ -68,7 +73,9 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   const serviceButtons = useRef<(HTMLButtonElement | null)[]>([])
   const resultButton = useRef<HTMLButtonElement | null>(null)
   const deadline = useRef(0)
-  const t = i18n.getFixedT(station?.language || i18n.language)
+  const [choice, setChoice] = useState<KioskState['language']>()
+  const language = choice ?? station?.language
+  const t = i18n.getFixedT(language || i18n.language)
 
   const load = useCallback(async () => {
     try { const value = await queueKioskApi.state(token); setStation(value); setOnline(true) }
@@ -113,7 +120,7 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   function reset() {
     if (!station || locked.current || printing) return
     try { sessionStorage.removeItem(intentKey(station.id)) } catch { setError('storage'); return }
-    setIntent(null); setReceipt(null); setError(''); setStage('welcome'); setPrintAttempted(false)
+    setChoice(undefined); setIntent(null); setReceipt(null); setError(''); setStage('welcome'); setPrintAttempted(false)
   }
   function choose() { setStage('choose'); setError(''); deadline.current = Date.now() + 60000 }
   useEffect(() => {
@@ -194,10 +201,15 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   const translatedError = error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
   const canPrint = Boolean(receipt?.printing_enabled && station?.printing_enabled)
   const pageStyle = `@page { size: ${receipt?.paper_width || 80}mm ${receipt?.paper_width === 58 ? 190 : 150}mm; margin: 3mm; }`
-  return <main className="queue-kiosk" lang={station?.language}>
+  return <main className="queue-kiosk" lang={language} style={brandStyle(station)}>
     {receipt && canPrint && <style>{pageStyle}</style>}
     <div className="queue-kiosk__screen">
-      <header className="queue-kiosk__header"><strong>{station?.organization_name || 'OmniBook'}</strong><span>{station?.name}</span></header>
+      <header className="queue-kiosk__header">
+        <QueueMark logo={station?.logo_url} />
+        <strong>{station?.organization_name || 'OmniBook'}</strong>
+        <span>{station?.name}</span>
+        <LanguageSwitcher language={language} onChange={setChoice}/>
+      </header>
       {checked && !online && <p role="alert" className="queue-kiosk__error">{t('queueKiosk.error')} <button disabled={busy} onClick={() => void load()}>{t('queueKiosk.retry')}</button></p>}
       {translatedError && <p role="alert" className="queue-kiosk__error">{translatedError}</p>}
       {!checked && <p role="status">{t('queueKiosk.loading')}</p>}
@@ -216,9 +228,11 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
       }}>
         <h1>{t('queueKiosk.choose')}</h1><p>{t('queueKiosk.keyboard')}</p>
         {!station.queues.some(q => !q.unavailable_reason) && <p>{t('queueKiosk.emptyServices')}</p>}
-        <div className="queue-kiosk__grid">{station.queues.map((queue, index) => <button className="queue-kiosk__service" key={queue.id} ref={element => { serviceButtons.current[index] = element }} disabled={!online || Boolean(queue.unavailable_reason)} onClick={() => void issue({ queue_id: queue.id, request_id: crypto.randomUUID() })}>
-          {queue.name}{queue.unavailable_reason && <span>{t(`queueKiosk.errors.${queue.unavailable_reason}`)}</span>}
-        </button>)}</div>
+        <div className="queue-kiosk__grid">{station.queues.map((queue, index) => (
+          <ServiceCard key={queue.id} queue={queue} language={language} disabled={!online || busy}
+            buttonRef={element => { serviceButtons.current[index] = element }}
+            onSelect={() => void issue({ queue_id: queue.id, request_id: crypto.randomUUID() })} />
+        ))}</div>
         <button className="queue-kiosk__secondary" onClick={reset}>{t('queueKiosk.back')}</button>
       </section>}
       {stage === 'pending' && <section className="queue-kiosk__center"><h1>{t('queueKiosk.issuing')}</h1>

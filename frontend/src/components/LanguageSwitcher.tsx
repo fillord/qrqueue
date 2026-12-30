@@ -4,9 +4,15 @@ import { SUPPORTED_LANGUAGES, setLanguage, type SupportedLanguage } from '../app
 
 const LABELS: Record<SupportedLanguage, string> = { kk: 'ҚАЗ', ru: 'РУС', en: 'ENG' }
 
-export default function LanguageSwitcher() {
+export default function LanguageSwitcher({
+  language,
+  onChange = setLanguage,
+}: {
+  language?: SupportedLanguage
+  onChange?: (lang: SupportedLanguage) => void
+} = {}) {
   const { i18n } = useTranslation()
-  const current = i18n.language as SupportedLanguage
+  const current = language ?? (i18n.language as SupportedLanguage)
 
   return (
     <div className="language-switcher" role="group" aria-label="Language">
@@ -19,7 +25,7 @@ export default function LanguageSwitcher() {
               ? 'language-switcher__button language-switcher__button--active'
               : 'language-switcher__button'
           }
-          onClick={() => setLanguage(lang)}
+          onClick={() => onChange(lang)}
           aria-pressed={lang === current}
         >
           {LABELS[lang]}

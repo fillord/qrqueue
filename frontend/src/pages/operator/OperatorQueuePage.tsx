@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import { usePageBrand } from '../../app/branding'
 import { ApiError } from '../../api/client'
 import {
   callNext,
@@ -50,6 +51,7 @@ export default function OperatorQueuePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { queue, loading, cabinetNotSelected, refresh } = useOperatorQueue()
+  usePageBrand(queue)
   const { toasts, push, dismiss } = useToasts()
   const [cabinetLabel, setCabinetLabel] = useState<string | null>(null)
   const [queueName, setQueueName] = useState<string | null>(null)

@@ -24,7 +24,7 @@ export function setOrganizationActive(id: string, isActive: boolean): Promise<Or
   return apiPatch<Organization>(`/api/sa/organizations/${id}`, { is_active: isActive })
 }
 
-export type OrganizationEditPayload = Partial<Pick<Organization, 'name' | 'slug' | 'timezone' | 'default_language' | 'logo_url' | 'brand_color' | 'plan' | 'trial_ends_at' | 'one_ticket_per_org' | 'is_active' | 'video_large_upload_enabled'>>
+export type OrganizationEditPayload = Partial<Pick<Organization, 'name' | 'slug' | 'timezone' | 'default_language' | 'logo_url' | 'brand_color' | 'plan' | 'trial_ends_at' | 'one_ticket_per_org' | 'is_active' | 'hr_enabled' | 'video_large_upload_enabled'>>
 
 export function updateOrganization(id: string, payload: OrganizationEditPayload): Promise<Organization> {
   return apiPatch<Organization>(`/api/sa/organizations/${id}`, payload)

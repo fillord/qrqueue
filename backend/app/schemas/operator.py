@@ -13,6 +13,9 @@ class OperatorTicketOut(TicketSummaryOut):
 
 
 class OperatorQueueOut(BaseModel):
+    brand_color: str | None = None
+    logo_url: str | None = None
+    hr_enabled: bool | None = None
     queue_id: uuid.UUID
     queue_status: QueueStatus
     cabinet_status: CabinetStatus

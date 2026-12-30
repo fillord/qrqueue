@@ -55,7 +55,7 @@ export default function SaAnalyticsPage() {
   }
 
   return (
-    <div className="admin-page">
+    <div className="admin-page ob-analytics">
       <h1>{t('admin.analytics.title')}</h1>
 
       <div className="admin-filters">
@@ -125,18 +125,20 @@ export default function SaAnalyticsPage() {
             </div>
           </div>
 
-          <section className="admin-analytics__section">
-            <h2>{t('admin.analytics.peaksByHour')}</h2>
-            <BarChart data={data.peaks_by_hour.map((p) => ({ label: String(p.hour), value: p.count }))} />
-          </section>
+          <div className="ob-charts">
+            <section className="admin-analytics__section">
+              <h2>{t('admin.analytics.peaksByHour')}</h2>
+              <BarChart data={data.peaks_by_hour.map((p) => ({ label: String(p.hour), value: p.count }))} />
+            </section>
 
-          <section className="admin-analytics__section">
-            <h2>{t('admin.analytics.peaksByWeekday')}</h2>
-            <BarChart
-              data={data.peaks_by_weekday.map((p) => ({ label: weekdayLabels[p.weekday], value: p.count }))}
-            />
-          </section>
+            <section className="admin-analytics__section">
+              <h2>{t('admin.analytics.peaksByWeekday')}</h2>
+              <BarChart
+                data={data.peaks_by_weekday.map((p) => ({ label: weekdayLabels[p.weekday], value: p.count }))}
+              />
+            </section>
 
+          </div>
           <section className="admin-analytics__section">
             <h2>{t('admin.analytics.byOperator')}</h2>
             {data.by_operator.length === 0 ? (

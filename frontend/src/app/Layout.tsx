@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import QueueMark from '../components/QueueMark'
+import { brandStyle, type PageBrand } from './branding'
 import { useAuth } from './AuthContext'
 
 const AssistantPet = lazy(() => import('../components/AssistantPet'))
@@ -18,20 +19,42 @@ export default function Layout() {
   const work = pathname.startsWith('/operator') || pathname === '/registrar'
   const pass = pathname.startsWith('/t/')
 
+  const scan = pathname === '/q'
+  const dashboard = /^\/(admin|sa)(\/|$)/.test(pathname)
+  const [pageBrand, setPageBrand] = useState<PageBrand | null>(null)
+  const brand = pageBrand ?? (work || dashboard ? user : null)
+  const theme = work ? 'ob-work' : pass ? 'ob-visitor' : scan ? 'ob-scan' : dashboard ? 'ob-console' : ''
+
+  const assistant = !work && !pass && !scan && status === 'authenticated' && user?.assistant_enabled && (
+    <Suspense fallback={null}>
+      <AssistantPet user={user} />
+    </Suspense>
+  )
+
   async function handleLogout() {
     await logout()
     navigate('/login', { replace: true })
   }
 
   return (
-    <div className={`app-shell${work ? ' ob-work' : pass ? ' ob-visitor' : ''}`}>
+    <div className={`app-shell ${theme}`} style={brandStyle(brand)}>
       <header className={`app-header${isLanding ? ' app-header--landing' : ''}`}>
-        <Link className="app-header__brand" to="/" aria-label={`OmniBook — ${t('app.title')}`}>
+        <Link
+          className="app-header__brand"
+          to="/"
+          aria-label={scan ? pageBrand?.organization_name : `OmniBook — ${t('app.title')}`}
+        >
           <span className="app-header__brand-mark" aria-hidden="true">
-            <QueueMark />
+            <QueueMark logo={brand?.logo_url} />
           </span>
           <span className="app-header__brand-name">
-            omni<span>book</span>
+            {scan && pageBrand?.organization_name ? (
+              pageBrand.organization_name
+            ) : (
+              <>
+                omni<span>book</span>
+              </>
+            )}
           </span>
         </Link>
         {isLanding && (
@@ -41,7 +64,8 @@ export default function Layout() {
           </nav>
         )}
         <div className="app-header__right">
-          {status === 'authenticated' && user && (
+          {dashboard && assistant}
+          {!scan && status === 'authenticated' && user && (
             <div className="app-header__auth">
               <Link className="app-header__profile" to="/profile" aria-label={t('profile.open')}>
                 <span className="app-header__avatar" aria-hidden="true">
@@ -67,13 +91,9 @@ export default function Layout() {
         </div>
       </header>
       <main className="app-main">
-        <Outlet />
+        <Outlet context={setPageBrand} />
       </main>
-      {!work && !pass && status === 'authenticated' && user?.assistant_enabled && (
-        <Suspense fallback={null}>
-          <AssistantPet user={user} />
-        </Suspense>
-      )}
+      {!dashboard && assistant}
     </div>
   )
 }

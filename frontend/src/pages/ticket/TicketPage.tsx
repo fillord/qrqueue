@@ -2,6 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
 
+import { usePageBrand } from '../../app/branding'
+import { useElapsedSeconds } from '../../hooks/useElapsedSeconds'
+import { formatDuration } from '../../lib/time'
 import { confirmTicket, getMyTickets, leaveTicket } from '../../api/public'
 import type { TicketDetail } from '../../api/types'
 import PushOptInBanner from '../../components/PushOptInBanner'
@@ -24,6 +27,7 @@ export default function TicketPage() {
   const navigate = useNavigate()
   const { ticket: liveTicket, loading, notFound, error: loadError } = useTicket(id)
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
+  usePageBrand(ticket?.id === id ? ticket : null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -152,6 +156,15 @@ function TornEdge() {
 function PassContext({ ticket }: { ticket: TicketDetail }) {
   const { t } = useTranslation()
   const { status, position, estimated_wait_seconds: seconds } = ticket
+  const elapsed = useElapsedSeconds(status === 'serving' ? (ticket.started_at ?? null) : null)
+  if (elapsed !== null && Number.isFinite(elapsed)) {
+    return (
+      <>
+        <span>{t('ob.time')}</span>
+        <strong className="bp-timer">{formatDuration(elapsed)}</strong>
+      </>
+    )
+  }
   if (status === 'waiting') {
     const ahead = position === null ? null : t('ob.people', { count: Math.max(0, position - 1) })
     const eta =
@@ -272,6 +285,7 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
           <div className="bp-paper">
             <div className="bp-upper" data-state={showVoid ? 'left' : paper.status}>
               <div className="bp-line">
+                <div className="bp-stripe" aria-hidden="true" />
                 <strong role="status" aria-live="polite" title={shortStatus}>
                   {shortStatus}
                 </strong>

@@ -15,14 +15,17 @@
   display: grid;
   grid-template-rows: 20px 68px 50px;
   row-gap: 20px;
-  padding: 17px 20px 12px;
-  border-top: 6px solid var(--strip);
-  border-radius: 18px 18px 0 0;
+  padding: 23px 20px 12px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px 16px 0 0;
   background: var(--ob-surface);
 }
 .bp-upper:is([data-state=called],[data-state=confirmed]) { --strip: var(--ob-accent); }
 .bp-upper[data-state=served] { --strip: var(--ob-success); }
 .bp-upper:is([data-state=left],[data-state=expired]) { --strip: var(--ob-perf); }
+.bp-stripe { position: absolute; inset: 0 0 auto; height: 6px; background: var(--strip); }
+.bp-timer { color: var(--ob-accent); font-variant-numeric: tabular-nums; }
 .bp-line, .bp-numbers, .bp-details { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .bp-line { font-size: 13px; line-height: 20px; }
 .bp-line strong::before { display: inline-block; content: ""; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--strip); }
@@ -53,7 +56,9 @@
 .bp-stack .bp-stub button.bp-primary, .bp-stack .bp-card button[type=submit] { background:var(--ob-text); color:white; min-height:50px; font-size:16px; }
 .bp-stack .bp-leave { color:#52525b !important; border:0 !important; }
 .ticket-page--waiting .bp-stub .bp-leave { margin-top:6px; background:var(--ob-op-canvas) !important; }
-.ticket-page--called .bp-stub .bp-leave, .bp-after .bp-leave { background: transparent !important; text-decoration: underline; text-underline-offset: 3px; }
+.bp-stack .bp-after .bp-leave { background: transparent !important; color: var(--ob-muted) !important; text-decoration: none; }
+.bp-stack .bp-after .bp-leave:hover:enabled { color: var(--ob-danger) !important; }
+.ticket-page--called .bp-stub .bp-leave { background: transparent !important; text-decoration: underline; text-underline-offset: 3px; }
 .bp-after { margin-top:20px; }
 .bp-confirm > div { display:flex; gap:8px; margin-top:14px; }
 .bp-confirm strong {color:var(--ob-text);}

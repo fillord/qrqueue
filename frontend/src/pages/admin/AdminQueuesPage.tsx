@@ -6,7 +6,6 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { archiveQueue, createQueue, listQueues, restoreQueue, updateQueue } from '../../api/queues'
 import type { QueueCreatePayload, QueueUpdatePayload } from '../../api/queues'
 import type { AdminQueue, QueueStatus } from '../../api/types'
-import StatusBadge from '../../components/StatusBadge'
 import ToastStack from '../../components/ToastStack'
 import { useToasts } from '../../hooks/useToasts'
 import { apiErrorMessage } from '../../lib/apiError'
@@ -95,7 +94,7 @@ export default function AdminQueuesPage() {
   }
 
   return (
-    <div className="admin-page">
+    <div className="admin-page ob-queues">
       <div className="admin-page__header">
         <h1>{t('admin.queues.title')}</h1>
         <div className="admin-page__header-actions">
@@ -109,50 +108,52 @@ export default function AdminQueuesPage() {
       ) : queues.length === 0 ? (
         <p className="admin-page__empty">{t('admin.queues.empty')}</p>
       ) : (
-        <table className="admin-table" data-assistant-tour="queue-list">
-          <thead>
-            <tr>
-              <th>{t('admin.queues.columns.name')}</th>
-              <th>{t('admin.queues.columns.prefix')}</th>
-              <th>{t('admin.queues.columns.status')}</th>
-              <th>{t('admin.queues.columns.waiting')}</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {queues.map((queue) => (
-              <tr key={queue.id}>
-                <td>{queue.name}{queue.deleted_at ? ` (${t('crud.archived')})` : !queue.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
-                <td>
-                  <code>{queue.ticket_prefix}</code>
-                </td>
-                <td>
-                  <div className="admin-queues__status-cell">
-                    <StatusBadge tone={queue.deleted_at ? 'neutral' : STATUS_TONE[queue.status]} label={queue.deleted_at ? t('crud.archived') : t(`admin.queues.status.${queue.status}`)} />
-                    <select
-                      value={queue.status}
-                      disabled={!!queue.deleted_at}
-                      onChange={(e) => void handleStatusChange(queue, e.target.value as QueueStatus)}
-                    >
-                      <option value="open">{t('admin.queues.status.open')}</option>
-                      <option value="paused">{t('admin.queues.status.paused')}</option>
-                      <option value="closed">{t('admin.queues.status.closed')}</option>
-                    </select>
-                  </div>
-                </td>
-                <td>{queue.waiting_count}</td>
-                <td className="admin-table__actions">
-                  {queue.deleted_at ? <button type="button" onClick={() => void handleRestore(queue)}>{t('crud.restore')}</button> : <>
-                    <button type="button" onClick={() => setEditing(queue)}>{t('admin.queues.edit')}</button>
-                    <button type="button" onClick={() => void toggleActive(queue)}>{t(queue.is_active ? 'admin.users.deactivate' : 'admin.users.activate')}</button>
-                    <Link to={`/admin/queues/${queue.id}/schedule`}>{t('admin.queues.schedule')}</Link>
-                    <button type="button" className="admin-action--danger" onClick={() => void handleArchive(queue)}>{t('crud.archive')}</button>
-                  </>}
-                </td>
+        <div className="ob-table-scroll">
+          <table className="admin-table" data-assistant-tour="queue-list">
+            <thead>
+              <tr>
+                <th>{t('admin.queues.columns.name')}</th>
+                <th>{t('admin.queues.columns.prefix')}</th>
+                <th>{t('admin.queues.columns.status')}</th>
+                <th>{t('admin.queues.columns.waiting')}</th>
+                <th />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {queues.map((queue) => (
+                <tr key={queue.id}>
+                  <td>{queue.name}{queue.deleted_at ? ` (${t('crud.archived')})` : !queue.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
+                  <td>
+                    <code>{queue.ticket_prefix}</code>
+                  </td>
+                  <td>
+                    <div className="admin-queues__status-cell" data-tone={queue.deleted_at ? 'neutral' : STATUS_TONE[queue.status]}>
+                      <select
+                        aria-label={t('admin.queues.columns.status') + ' · ' + queue.name}
+                        value={queue.status}
+                        disabled={!!queue.deleted_at}
+                        onChange={(e) => void handleStatusChange(queue, e.target.value as QueueStatus)}
+                      >
+                        <option value="open">{t('admin.queues.status.open')}</option>
+                        <option value="paused">{t('admin.queues.status.paused')}</option>
+                        <option value="closed">{t('admin.queues.status.closed')}</option>
+                      </select>
+                    </div>
+                  </td>
+                  <td>{queue.waiting_count}</td>
+                  <td className="admin-table__actions">
+                    {queue.deleted_at ? <button type="button" onClick={() => void handleRestore(queue)}>{t('crud.restore')}</button> : <>
+                      <button type="button" onClick={() => setEditing(queue)}>{t('admin.queues.edit')}</button>
+                      <button type="button" onClick={() => void toggleActive(queue)}>{t(queue.is_active ? 'admin.users.deactivate' : 'admin.users.activate')}</button>
+                      <Link to={`/admin/queues/${queue.id}/schedule`}>{t('admin.queues.schedule')}</Link>
+                      <button type="button" className="admin-action--danger" onClick={() => void handleArchive(queue)}>{t('crud.archive')}</button>
+                    </>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
 
       {editing && (

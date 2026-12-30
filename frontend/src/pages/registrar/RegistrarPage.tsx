@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 
+import { useAuth } from '../../app/AuthContext'
 import { ApiError } from '../../api/client'
 import { createRegistrarTicket, getRegistrarQueues } from '../../api/registrar'
 import type { QueueSummary, TicketSummary } from '../../api/types'
@@ -24,6 +25,7 @@ interface RegisteredTicket {
  */
 export default function RegistrarPage() {
   const { t } = useTranslation()
+  const { user } = useAuth()
   const [queues, setQueues] = useState<QueueSummary[] | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [busyQueueId, setBusyQueueId] = useState<string | null>(null)
@@ -97,7 +99,7 @@ export default function RegistrarPage() {
 
   return (
     <div className="registrar-page">
-      <div className="registrar-page__attendance-head"><h1>{t('registrar.title')}</h1><Link to="/attendance/kiosk" target="_blank" rel="noreferrer">{t('admin.nav.attendance')}</Link></div>
+      <div className="registrar-page__attendance-head"><h1>{t('registrar.title')}</h1>{user?.hr_enabled !== false && <Link to="/attendance/kiosk" target="_blank" rel="noreferrer">{t('admin.nav.attendance')}</Link>}</div>
 
       {error && <p className="registrar-page__error">{error}</p>}
 

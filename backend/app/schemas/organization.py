@@ -33,6 +33,7 @@ class OrganizationUpdate(PatchModel):
     trial_ends_at: datetime | None = None
     one_ticket_per_org: bool | None = None
     is_active: bool | None = None
+    hr_enabled: bool | None = None
     video_large_upload_enabled: bool | None = None
 
 
@@ -64,5 +65,6 @@ class OrganizationOut(BaseModel):
     is_active: bool
     deleted_at: datetime | None = None
     video_large_upload_enabled: bool
+    hr_enabled: bool = False
 
     model_config = {"from_attributes": True}

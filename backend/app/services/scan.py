@@ -2,12 +2,13 @@ import uuid
 from datetime import datetime
 
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import local_date, utcnow
+from app.models.cabinet import Cabinet
 from app.models.client import Client
-from app.models.enums import QueueStatus, TicketSource, TicketStatus
+from app.models.enums import CabinetStatus, QueueStatus, TicketSource, TicketStatus
 from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.ticket import Ticket
@@ -17,6 +18,7 @@ from app.services.geo import haversine_m
 from app.services.queue_availability import within_schedule
 from app.services.qr_tokens import QRTokenError, verify, verify_selection
 from app.services.tickets import create_ticket
+from app.services.wait_estimate import handling_times
 
 _ACTIVE_STATUSES = (
     TicketStatus.waiting,
@@ -39,6 +41,33 @@ async def queue_unavailability(db: AsyncSession, queue: Queue, organization: Org
         if issued_today >= queue.daily_ticket_limit:
             return "daily_limit_reached"
     return None
+
+
+async def queue_options(db: AsyncSession, queues: list[Queue], organization: Organization, now: datetime) -> list[dict]:
+    """Public queue cards for hall QR and paired kiosks, scoped to allowed services."""
+    ids = [q.id for q in queues]
+    if not ids:
+        return []
+    waiting = dict((await db.execute(select(Ticket.queue_id, func.count()).where(
+        Ticket.queue_id.in_(ids), Ticket.status == TicketStatus.waiting
+    ).group_by(Ticket.queue_id))).all())
+    capacity = dict((await db.execute(select(Cabinet.queue_id, func.count()).where(
+        Cabinet.queue_id.in_(ids), Cabinet.is_active.is_(True),
+        Cabinet.status.in_((CabinetStatus.free, CabinetStatus.busy)),
+    ).group_by(Cabinet.queue_id))).all())
+    averages = await handling_times(db, list(capacity), organization, now)
+    entries = []
+    for queue in queues:
+        reason = await queue_unavailability(db, queue, organization, now)
+        count = waiting.get(queue.id, 0)
+        # Match build_ticket_detail for the visitor about to join in position count + 1.
+        seconds = None
+        if not reason and queue.id in averages:
+            seconds = round(averages[queue.id] * (count + 1) / capacity[queue.id])
+        entries.append({"id": queue.id, "name": queue.name, "status": queue.status,
+                        "waiting_count": count, "estimated_wait_seconds": seconds,
+                        "unavailable_reason": reason})
+    return entries
 
 
 class ScanError(Exception):

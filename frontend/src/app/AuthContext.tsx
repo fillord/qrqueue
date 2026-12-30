@@ -69,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (status !== 'authenticated' || user?.role !== 'org_admin') return
+    if (status !== 'authenticated' || (user?.role !== 'org_admin' && user?.role !== 'registrar')) return
     const refresh = () => { void finishLogin().catch(() => { /* 401 clears the session via the shared listener. */ }) }
     window.addEventListener('focus', refresh)
     window.addEventListener('api:permissions-changed', refresh)

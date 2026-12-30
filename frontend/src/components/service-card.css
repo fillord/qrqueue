@@ -1,0 +1,74 @@
+.ob-scan, .queue-kiosk {
+  background: var(--ob-op-canvas);
+  color: var(--ob-text);
+  font-family: var(--ob-font);
+  --color-primary: var(--ob-accent);
+}
+.ob-scan .app-header, .ob-scan .scan-page {
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding-inline: clamp(16px, 4vw, 32px);
+  background: transparent;
+  border: 0;
+}
+.ob-scan .app-header { min-height: 76px; gap: 12px; }
+.ob-scan .app-header__brand { min-width: 0; flex: 1; }
+.ob-scan .app-header__brand-name { font-size: 17px; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.ob-scan .app-header__brand-mark { flex: none; }
+.ob-scan .scan-page--choose { align-items: stretch; padding-top: 22px; text-align: left; gap: 0; }
+.ob-scan .scan-page h1, .queue-kiosk .queue-kiosk__services h1 {
+  font-size: clamp(26px, 4vw, 38px); font-weight: 720; letter-spacing: -.04em; line-height: 1.12; margin: 0;
+}
+.ob-scan .scan-page__hint, .queue-kiosk .queue-kiosk__services p { margin: 10px 0 4px; font-size: 15px; color: #56565f; }
+.ob-scan .scan-page__queues, .queue-kiosk__grid { display: grid; gap: 14px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.ob-scan .scan-page__queues { max-width: none; margin-top: 24px; }
+:is(.ob-scan .scan-page__queues,.queue-kiosk__grid) button.ob-service {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  position: relative;
+  padding: 20px;
+  border: 0;
+  background: white;
+  color: var(--ob-text);
+  opacity: 1;
+  border-radius: 16px;
+  font: 500 14px var(--ob-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ob-service > strong { font-size: 20px; letter-spacing: -.025em; margin-right: 40px; }
+.ob-service:disabled > strong { color: #52525b; }
+.ob-service__info { display: flex; flex-direction: column; flex: 1; align-items: start; gap: 12px; }
+.ob-service__status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #60606a; }
+.ob-service__status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ob-service[data-status=open] .ob-service__status { color: var(--ob-accent); }
+.ob-service[data-status=paused] .ob-service__status { color: #905408; }
+.ob-service__stats { display: flex; gap: 10px 24px; flex-wrap: wrap; color: #64646e; margin-top: auto; padding-top: 14px; border-top: 1px solid #f1f1f3; width: 100%; }
+.ob-service__stats b { color: var(--ob-text); margin-left: 4px; font-weight: 650; }
+.ob-service__reason { font-size: 13px; color:#64646e; }
+.ob-service__arrow { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-size: 22px; position: absolute; top: 16px; right: 16px; color: white; background: var(--ob-accent); }
+.ob-service:enabled:is(:hover,:focus-visible) { outline: 2px solid var(--ob-accent); outline-offset: 2px; }
+.queue-kiosk .queue-kiosk__header { align-items: center; gap: 12px; border: none; flex-direction: row; flex-wrap: wrap; font-size: 28px; color: var(--ob-accent); }
+.queue-kiosk__header strong { flex: 1; color: var(--ob-text); font-size: 22px; letter-spacing: -.025em; }
+.queue-kiosk__header > span { font-size: 16px; }
+.queue-kiosk .queue-kiosk__center:not(.queue-kiosk__screen), .queue-kiosk__pair {
+  border-radius: 16px; padding: clamp(20px,4vw,60px); background: white;
+}
+.queue-kiosk .queue-kiosk__services { padding: 18px 0; }
+.queue-kiosk__grid button.ob-service { padding: 26px; font-size: 17px; }
+.queue-kiosk__grid .ob-service strong { font-size: clamp(21px,2vw,27px); }
+.queue-kiosk__grid .ob-service__status { font-size: 16px; }
+.queue-kiosk .queue-kiosk__secondary { background: white; border: none; color: var(--ob-text); }
+:is(.ob-scan,.queue-kiosk) .language-switcher { gap: 2px; padding: 3px; background: #e7e8eb; border-radius: 12px; }
+:is(.ob-scan,.queue-kiosk) .language-switcher button { padding: 8px; min-height: 32px; border: none; background: none; color: #55555e; font-size: 12px; font-weight: 600; border-radius: 9px; }
+:is(.ob-scan,.queue-kiosk) .language-switcher button[aria-pressed=true] { background: white; color: var(--ob-text); }
+@media (max-width: 680px) {
+  .ob-scan .scan-page__queues, .queue-kiosk__grid { grid-template-columns: 1fr; }
+  .ob-scan .scan-page--choose { padding-top: 12px; }
+  .ob-scan .scan-page__queues button.ob-service { padding: 16px 18px; }
+  .ob-scan .app-header__brand-name { font-size: 15px; }
+}

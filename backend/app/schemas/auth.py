@@ -28,6 +28,9 @@ class TotpRequest(BaseModel):
 
 
 class UserOut(BaseModel):
+    brand_color: str | None = None
+    logo_url: str | None = None
+    hr_enabled: bool | None = None
     admin_modules: list[str]
     id: uuid.UUID
     email: str

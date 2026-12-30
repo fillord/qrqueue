@@ -28,28 +28,37 @@ export default function BarChart({ data, height = 160 }: { data: BarChartDatum[]
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       ctx.clearRect(0, 0, width, height)
 
-      const styles = getComputedStyle(document.documentElement)
-      const barColor = styles.getPropertyValue('--color-primary').trim() || '#2563eb'
+      const styles = getComputedStyle(canvas!)
+      const barColor = styles.getPropertyValue('--ob-accent').trim() || '#2563eb'
       const textColor = styles.getPropertyValue('--color-muted').trim() || '#666'
 
       const max = Math.max(1, ...data.map((d) => d.value))
-      const bottomPadding = 18
-      const plotHeight = height - bottomPadding
+      const bottomPadding = 24
+      const plotHeight = height - bottomPadding - 20
       const barWidth = width / Math.max(1, data.length)
       const labelEvery = data.length > 16 ? 3 : 1
 
-      ctx.font = '10px sans-serif'
+      ctx.font = '12px system-ui'
       ctx.textAlign = 'center'
 
       data.forEach((d, i) => {
         const barHeight = (plotHeight * d.value) / max
-        const x = i * barWidth
-        ctx.fillStyle = d.value > 0 ? barColor : 'transparent'
-        ctx.fillRect(x + 1, plotHeight - barHeight, Math.max(1, barWidth - 2), barHeight)
+        const x = (i + 0.5) * barWidth
+        const y = height - bottomPadding - barHeight
+        const w = Math.max(1, Math.min(38, barWidth * 0.68))
+        if (d.value > 0) {
+          ctx.fillStyle = barColor
+          ctx.beginPath()
+          if (ctx.roundRect) ctx.roundRect(x - w / 2, y, w, barHeight, [4, 4, 0, 0])
+          else ctx.rect(x - w / 2, y, w, barHeight)
+          ctx.fill()
+          ctx.fillStyle = '#27272a'
+          ctx.fillText(String(d.value), x, y - 6, Math.max(1, barWidth - 1))
+        }
 
         if (i % labelEvery === 0) {
           ctx.fillStyle = textColor
-          ctx.fillText(d.label, x + barWidth / 2, height - 4)
+          ctx.fillText(d.label, Math.max(9, x), height - 5)
         }
       })
     }
@@ -60,5 +69,13 @@ export default function BarChart({ data, height = 160 }: { data: BarChartDatum[]
     return () => observer.disconnect()
   }, [data, height])
 
-  return <canvas ref={canvasRef} className="bar-chart" style={{ height }} />
+  return (
+    <canvas
+      ref={canvasRef}
+      role="img"
+      aria-label={data.map((d) => d.label + ' — ' + d.value).join(', ')}
+      className="bar-chart"
+      style={{ height }}
+    />
+  )
 }

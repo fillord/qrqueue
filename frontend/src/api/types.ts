@@ -76,7 +76,22 @@ export interface CabinetInfo {
   label: string
 }
 
-export interface TicketDetail extends TicketSummary {
+export interface Branding {
+  brand_color?: string | null
+  logo_url?: string | null
+}
+
+export interface ServiceOption {
+  id: string
+  name: string
+  status?: QueueStatus
+  waiting_count?: number | null
+  estimated_wait_seconds?: number | null
+  unavailable_reason: string | null
+}
+
+export interface TicketDetail extends TicketSummary, Branding {
+  started_at?: string | null
   organization_name: string
   queue_name: string
   position: number | null
@@ -96,13 +111,14 @@ export interface ScanRequest {
   fingerprint?: string
 }
 
-export interface ScanOptions {
+export interface ScanOptions extends Branding {
   organization_name: string
   selection_token: string
-  queues: { id: string; name: string; status: QueueStatus; unavailable_reason: 'queue_closed' | 'queue_paused' | 'outside_schedule' | 'daily_limit_reached' | null }[]
+  queues: ServiceOption[]
 }
 
-export interface User {
+export interface User extends Branding {
+  hr_enabled?: boolean | null
   admin_modules?: AdminModule[]
   id: string
   email: string
@@ -142,7 +158,8 @@ export interface OperatorTicket extends TicketSummary {
   call_count: number
 }
 
-export interface OperatorQueue {
+export interface OperatorQueue extends Branding {
+  hr_enabled?: boolean | null
   queue_id: string
   queue_status: QueueStatus
   cabinet_status: CabinetStatus
@@ -286,6 +303,7 @@ export interface TvScreen {
 }
 
 export interface Organization {
+  hr_enabled?: boolean | null
   id: string
   name: string
   slug: string

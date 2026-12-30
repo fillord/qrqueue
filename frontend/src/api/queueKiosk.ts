@@ -1,3 +1,4 @@
+import type { Branding, ServiceOption } from './types'
 import { apiDelete, apiGet, apiPatch, apiPost } from './client'
 
 export interface KioskSettings {
@@ -6,9 +7,9 @@ export interface KioskSettings {
 export interface QueueKiosk extends KioskSettings {
   id: string; paired: boolean; pairing_code: string | null; pairing_expires_at: string | null; last_seen_at: string | null
 }
-export interface KioskState {
+export interface KioskState extends Branding {
   id: string; name: string; organization_name: string; language: 'ru' | 'kk' | 'en'; printing_enabled: boolean; paper_width: 58 | 80
-  queues: { id: string; name: string; unavailable_reason: string | null }[]
+  queues: ServiceOption[]
 }
 export interface KioskIntent { queue_id: string; request_id: string; completedUntil?: number }
 export interface KioskReceipt {

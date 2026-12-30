@@ -65,6 +65,20 @@ export default function SaOrganizationsPage() {
     }
   }
 
+  const [changingHr, setChangingHr] = useState<string | null>(null)
+  async function toggleHr(org: Organization) {
+    if (changingHr || org.deleted_at) return
+    setChangingHr(org.id)
+    try {
+      const updated = await updateOrganization(org.id, { hr_enabled: !org.hr_enabled })
+      setOrganizations(list => list?.map(item => item.id === org.id ? updated : item) ?? null)
+    } catch (err) {
+      push(apiErrorMessage(err, t))
+    } finally {
+      setChangingHr(null)
+    }
+  }
+
   async function handleToggleActive(org: Organization) {
     try {
       await setOrganizationActive(org.id, !org.is_active)
@@ -112,6 +126,7 @@ export default function SaOrganizationsPage() {
               <th>{t('admin.saOrganizations.columns.slug')}</th>
               <th>{t('admin.saOrganizations.columns.plan')}</th>
               <th>{t('admin.saOrganizations.columns.status')}</th>
+              <th>{t('ob.hr')}</th>
               <th />
             </tr>
           </thead>
@@ -130,6 +145,13 @@ export default function SaOrganizationsPage() {
                     tone={org.is_active && !org.deleted_at ? 'success' : 'neutral'}
                     label={t(org.deleted_at ? 'crud.archived' : org.is_active ? 'admin.users.active' : 'admin.users.inactive')}
                   />
+                </td>
+                <td>
+                  <button type="button" role="switch" className="ob-hr-switch"
+                    aria-label={t('ob.hr') + ' · ' + org.name}
+                    aria-checked={org.hr_enabled === true}
+                    disabled={!!org.deleted_at || changingHr !== null}
+                    onClick={() => void toggleHr(org)} />
                 </td>
                 <td className="admin-table__actions">
                   {org.deleted_at ? <button type="button" onClick={() => void handleRestore(org)}>{t('crud.restore')}</button> : <>

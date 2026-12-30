@@ -1,4 +1,3 @@
-import logging
 import uuid
 from datetime import datetime, timedelta
 
@@ -16,7 +15,7 @@ from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.ticket import Ticket
 from app.models.user import User
-from app.services import notifications
+from app.services import visitor_notifications, telegram
 from app.services.audit import log_action
 from app.services.errors import ServiceError
 from app.services.numbering import next_number
@@ -25,10 +24,6 @@ from app.services.queue_availability import within_schedule
 from app.services.queue_day import ticket_day_cutoff
 from app.services.realtime import defer_event, queue_channel, publish_event
 from app.services.wait_estimate import estimate_wait_seconds
-
-logger = logging.getLogger(__name__)
-
-_APPROACHING_POSITION = 4  # Three waiting visitors ahead of the fourth ticket.
 
 _CALLED_LIKE_STATUSES = (TicketStatus.called, TicketStatus.confirmed, TicketStatus.serving)
 _ACTIVE_STATUSES = (
@@ -273,67 +268,8 @@ async def call_next(
     await db.commit()
     await publish_event(redis, queue.id, "ticket.called", ticket_id=str(ticket.id), status=ticket.status.value)
 
-    # Push is best-effort and strictly after the transition is durable and
-    # published — a delivery failure (or the whole push service being down)
-    # must never turn a successful call into a failed HTTP response.
-    try:
-        await _notify_called(db, ticket)
-    except Exception:
-        logger.exception("push notification for ticket.called failed")
-    try:
-        await _notify_approaching_position(db, queue)
-    except Exception:
-        logger.exception("push notification for approaching position failed")
-
+    visitor_notifications.schedule(redis, ticket, "called")
     return ticket
-
-
-async def _notify_called(db: AsyncSession, ticket: Ticket) -> None:
-    if ticket.client_id is None:
-        return
-    client = await db.get(Client, ticket.client_id)
-    if client is None:
-        return
-
-    cabinet_label = None
-    if ticket.cabinet_id is not None:
-        cabinet = await db.get(Cabinet, ticket.cabinet_id)
-        cabinet_label = cabinet.label if cabinet is not None else None
-
-    await notifications.notify_client(db, client.id, notifications.ticket_message(client.language, "called", ticket, cabinet_label))
-
-
-async def _notify_approaching_position(db: AsyncSession, queue: Queue) -> None:
-    result = await db.execute(
-        select(Ticket).where(Ticket.queue_id == queue.id, Ticket.status == TicketStatus.waiting)
-        .order_by(*waiting_order()).limit(_APPROACHING_POSITION)
-    )
-    candidates = [(index, ticket) for index, ticket in enumerate(result.scalars().all())
-                  if ticket.client_id and not ticket.position_notified]
-    for ahead, ticket in candidates:
-        # An atomic claim prevents concurrent queue transitions from notifying twice.
-        from sqlalchemy import update
-        claimed = await db.execute(update(Ticket).where(
-            Ticket.id == ticket.id, Ticket.position_notified.is_(False), Ticket.status == TicketStatus.waiting
-        ).values(position_notified=True).returning(Ticket.id))
-        if claimed.scalar_one_or_none() is None:
-            continue
-        await db.commit()
-        client = await db.get(Client, ticket.client_id)
-        if client:
-            await notifications.notify_client(db, client.id, notifications.ticket_message(client.language, "approaching", ticket, ahead=ahead))
-
-
-async def _notify_after_change(db: AsyncSession, ticket: Ticket, kind: str | None = None) -> None:
-    try:
-        if kind and ticket.client_id:
-            client = await db.get(Client, ticket.client_id)
-            if client:
-                await notifications.notify_client(db, client.id, notifications.ticket_message(client.language, kind, ticket))
-        queue = await db.get(Queue, ticket.queue_id)
-        await _notify_approaching_position(db, queue)
-    except Exception:
-        logger.exception("push notification after ticket transition failed")
 
 
 async def recall(
@@ -440,7 +376,7 @@ async def mark_no_show(
     )
     await db.commit()
     await publish_event(redis, ticket.queue_id, "ticket.updated", ticket_id=str(ticket.id), status=ticket.status.value)
-    await _notify_after_change(db, ticket, "missed")
+    visitor_notifications.schedule(redis, ticket, "missed")
     return ticket
 
 
@@ -481,7 +417,7 @@ async def return_to_queue(
     )
     await db.commit()
     await publish_event(redis, ticket.queue_id, "ticket.updated", ticket_id=str(ticket.id), status=ticket.status.value)
-    await _notify_after_change(db, ticket, None)
+    visitor_notifications.schedule(redis, ticket, None)
     return ticket
 
 
@@ -603,8 +539,8 @@ async def transfer(
     await db.commit()
     await publish_event(redis, ticket.queue_id, "ticket.updated", ticket_id=str(ticket.id), status=ticket.status.value)
     await publish_event(redis, new_ticket.queue_id, "ticket.created", ticket_id=str(new_ticket.id), status=new_ticket.status.value)
-    await _notify_after_change(db, ticket)
-    await _notify_after_change(db, new_ticket)
+    visitor_notifications.schedule(redis, ticket)
+    visitor_notifications.schedule(redis, new_ticket)
     return new_ticket
 
 
@@ -637,7 +573,7 @@ async def leave(
     )
     await db.commit()
     await publish_event(redis, ticket.queue_id, "ticket.updated", ticket_id=str(ticket.id), status=ticket.status.value)
-    await _notify_after_change(db, ticket, None)
+    visitor_notifications.schedule(redis, ticket, None)
     return ticket
 
 
@@ -726,6 +662,8 @@ async def build_ticket_detail(db: AsyncSession, ticket: Ticket) -> dict:
         "brand_color": organization.brand_color,
         "logo_url": organization.logo_url,
         "started_at": ticket.serving_started_at,
+        "push_available": visitor_notifications.push_available(),
+        "telegram_bot_username": telegram.bot_username(),
         "queue_name": queue.name,
         "display_number": ticket.display_number,
         "status": ticket.status,

@@ -1,4 +1,12 @@
 {
+  "visitor": {
+    "tryDemo": "Try demo",
+    "remind": "Remind me when 1 person is ahead",
+    "enabled": "Notification enabled",
+    "telegram": "Notify me on Telegram",
+    "unavailable": "Notifications unavailable. Keep your ticket open.",
+    "window": "Window"
+  },
   "billing": {
     "title": "Plan and limits",
     "status": "Subscription status",

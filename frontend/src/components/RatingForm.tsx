@@ -8,9 +8,11 @@ import type { TicketDetail } from '../api/types'
 const STARS = [1, 2, 3, 4, 5]
 
 export default function RatingForm({
+  submit = rateTicket,
   ticketId,
   onSubmitted,
 }: {
+  submit?: typeof rateTicket
   ticketId: string
   onSubmitted: (ticket: TicketDetail) => void
 }) {
@@ -27,7 +29,7 @@ export default function RatingForm({
     setSubmitting(true)
     setError(false)
     try {
-      const updated = await rateTicket(ticketId, rating, comment.trim() || undefined)
+      const updated = await submit(ticketId, rating, comment.trim() || undefined)
       onSubmitted(updated)
     } catch {
       setError(true)

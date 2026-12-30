@@ -72,11 +72,16 @@ export default function LandingPage() {
       if (!cancelled) setChecked(true)
     }
 
-    void restore()
+    if (window.location.hash === '#request') setChecked(true)
+    else void restore()
     return () => {
       cancelled = true
     }
   }, [navigate])
+
+  useEffect(() => {
+    if (checked && window.location.hash === '#request') document.getElementById('request')?.scrollIntoView()
+  }, [checked])
 
   if (!checked) {
     return (
@@ -97,9 +102,9 @@ export default function LandingPage() {
             <a className="landing-hero__cta landing-hero__cta--primary" href="#cta-form">
               {t('landing.hero.ctaPrimary')}
             </a>
-            <a className="landing-hero__cta landing-hero__cta--secondary" href="#how-it-works">
-              {t('landing.hero.ctaSecondary')}
-            </a>
+            <Link className="landing-hero__cta landing-hero__cta--secondary" to="/demo">
+              {t('visitor.tryDemo')} →
+            </Link>
           </div>
         </div>
         <div className="hero-visual" aria-label={t('landing.hero.visual.previewLabel')}>
@@ -176,6 +181,7 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <div id="request" />
       <section className="landing-cta" id="cta-form">
         <div className="landing-cta__intro">
           <h2 className="landing-cta__title">{t('landing.cta.title')}</h2>

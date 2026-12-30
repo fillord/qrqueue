@@ -26,6 +26,7 @@ async def send_push(db: AsyncSession, subscription: PushSubscription, payload: d
     try:
         await asyncio.to_thread(
             webpush,
+            timeout=10,
             subscription_info={"endpoint": subscription.endpoint, "keys": subscription.keys},
             data=json.dumps(payload),
             vapid_private_key=settings.vapid_private_key,

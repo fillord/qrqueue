@@ -28,9 +28,13 @@ _LABELS = {
 }
 
 
+def bot_username() -> str | None:
+    username = (settings.telegram_bot_username or "").removeprefix("@")
+    return username if settings.telegram_bot_token and re.fullmatch(r"[A-Za-z0-9_]{5,32}", username) else None
+
+
 def enabled() -> bool:
-    return bool(settings.telegram_bot_token and settings.telegram_bot_username
-                and re.fullmatch(r"[A-Za-z0-9_]{5,32}", settings.telegram_bot_username))
+    return bool(bot_username())
 
 
 async def bot_call(method: str, payload: dict):
@@ -63,7 +67,7 @@ async def issue_link(redis: Redis, *, kind: str, subject_id: uuid.UUID, ticket_i
     code = secrets.token_urlsafe(24)
     await redis.set(f"telegram:link:{code}", json.dumps({"kind": kind, "id": str(subject_id),
         "ticket_id": str(ticket_id) if ticket_id else None}), ex=LINK_TTL)
-    return {"url": f"https://t.me/{settings.telegram_bot_username}?start={code}", "expires_in": LINK_TTL}
+    return {"url": f"https://t.me/{bot_username()}?start={code}", "expires_in": LINK_TTL}
 
 
 def ticket_buttons(ticket_id: str, language: str | None) -> dict:
@@ -82,6 +86,42 @@ async def notify_ticket(db: AsyncSession, client_id: uuid.UUID, payload: dict):
                            ticket_buttons(payload["ticket_id"], client.language))
 
 
+_CONNECTED = {
+    "ru": "Талон {number}. Перед вами: {ahead}. Уведомления подключены. /stop — отключить.",
+    "kk": "{number} талоны. Алдыңызда: {ahead}. Хабарламалар қосылды. /stop — өшіру.",
+    "en": "Ticket {number}. Ahead of you: {ahead}. Notifications enabled. /stop to disconnect.",
+}
+
+
+async def bind_ticket(db, redis, chat_id, raw_id, unavailable):
+    from app.services.tickets import get_position
+    from app.services.visitor_notifications import TTL
+
+    try:
+        ticket_id = uuid.UUID(raw_id)
+    except ValueError:
+        return await send_message(chat_id, unavailable)
+    ticket = await db.get(Ticket, ticket_id)
+    if not ticket or ticket.status.value not in ("waiting", "called"):
+        return await send_message(chat_id, unavailable)
+    org = await db.get(Organization, ticket.organization_id)
+    if not org or not org.is_active or org.deleted_at:
+        return await send_message(chat_id, unavailable)
+    client = await db.get(Client, ticket.client_id) if ticket.client_id else None
+    language = (client and client.language) or org.default_language or "ru"
+    ahead = max(0, (await get_position(db, ticket) or 1) - 1)
+    key = f"ticket_tg:{ticket_id}"
+    # Never replace another chat's active binding, even on a forwarded link.
+    if not await redis.set(key, chat_id, ex=TTL, nx=True) and await redis.get(key) != str(chat_id):
+        return await send_message(chat_id, unavailable)
+    reverse = f"ticket_tg_chat:{chat_id}"
+    async with redis.pipeline() as pipe:
+        pipe.sadd(reverse, key)
+        pipe.expire(reverse, TTL)
+        await pipe.execute()
+    await send_message(chat_id, _CONNECTED[language].format(number=ticket.display_number, ahead=ahead))
+
+
 async def handle_update(db: AsyncSession, redis: Redis, update: dict):
     message = update.get("message")
     callback = update.get("callback_query")
@@ -92,7 +132,14 @@ async def handle_update(db: AsyncSession, redis: Redis, update: dict):
     if message:
         text = message.get("text", "")
         labels = _LABELS.get(message.get("from", {}).get("language_code"), _LABELS["ru"])
+        if text.startswith("/start ticket_"):
+            return await bind_ticket(db, redis, chat_id, text.removeprefix("/start ticket_"), labels[7])
         if text == "/stop":
+            reverse = f"ticket_tg_chat:{chat_id}"
+            for key in await redis.smembers(reverse):
+                await redis.eval("if redis.call('get',KEYS[1]) == ARGV[1] then return redis.call('del',KEYS[1]) end",
+                                 1, key, str(chat_id))
+            await redis.delete(reverse)
             for model in (Client, Employee):
                 for subject in (await db.scalars(select(model).where(model.telegram_chat_id == chat_id))).all():
                     subject.telegram_chat_id = None

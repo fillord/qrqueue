@@ -1,4 +1,7 @@
+import asyncio
 import json
+from contextlib import asynccontextmanager
+from unittest.mock import AsyncMock
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -10,10 +13,30 @@ from app.models.client import Client, PushSubscription
 from app.models.enums import QueueStatus, TicketSource, TicketStatus, UserRole
 from app.models.queue import Queue
 from app.models.ticket import Ticket
-from app.services import notifications, tickets as tickets_service
+from app.services import notifications, tickets as tickets_service, visitor_notifications as delivery, telegram
 from tests.utils import login
 
 pytestmark = pytest.mark.asyncio
+
+
+async def drain():
+    if delivery._pending:
+        await asyncio.gather(*tuple(delivery._pending))
+
+
+@pytest.fixture(autouse=True)
+async def task_sessions(db_session, monkeypatch):
+    # The test transaction is invisible to separate PostgreSQL connections.
+    lock = asyncio.Lock()
+
+    @asynccontextmanager
+    async def isolated():
+        async with lock:
+            yield db_session
+
+    monkeypatch.setattr(delivery, "async_session_factory", isolated)
+    yield
+    await drain()
 
 
 async def _make_queue(db_session, organization, **kwargs) -> Queue:
@@ -110,6 +133,7 @@ async def test_call_next_triggers_push_with_expected_payload_and_still_calls_tic
     await client.post(f"/api/operator/cabinets/{cabinet.id}/select")
     resp = await client.post("/api/operator/call-next")
 
+    await drain()
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "called"
 
@@ -146,11 +170,12 @@ async def test_call_next_still_succeeds_when_push_delivery_raises(
 
     # The transition and the HTTP response must succeed regardless of the
     # push failure — push is strictly best-effort.
+    await drain()
     assert resp.status_code == 200, resp.text
     assert resp.json()["status"] == "called"
 
 
-async def test_three_people_ahead_notified_exactly_once_not_on_every_recompute(
+async def test_one_person_ahead_notified_exactly_once_not_on_every_recompute(
     db_session, make_organization, monkeypatch
 ):
     _configure_vapid(monkeypatch)
@@ -164,25 +189,21 @@ async def test_three_people_ahead_notified_exactly_once_not_on_every_recompute(
         await _make_waiting_ticket(db_session, org, queue, number=i + 1, client=clients[i])
         for i in range(5)
     ]
-    third_ticket = tickets[2]
+    second = tickets[1]
 
     calls = []
     monkeypatch.setattr(notifications, "webpush", lambda **kw: calls.append(kw))
 
-    await tickets_service._notify_approaching_position(db_session, queue)
-    assert len(calls) == 4
-    assert {p["ticket_id"] for p in _payloads(calls)} == {str(t.id) for t in tickets[:4]}
-    assert _payloads(calls)[3]["body"] == "Перед вами 3 человека. Будьте рядом."
-
-    await db_session.refresh(third_ticket)
-    assert third_ticket.position_notified is True
-
-    # Recomputing again with no change in the queue must not re-notify.
-    await tickets_service._notify_approaching_position(db_session, queue)
-    assert len(calls) == 4
+    await asyncio.gather(*(delivery.deliver(redis_client, queue.id, "approaching") for _ in range(3)))
+    assert len(calls) == 1
+    assert _payloads(calls)[0]["ticket_id"] == str(second.id)
+    assert _payloads(calls)[0]["body"] == "Перед вами остался 1 человек — скоро ваш вызов (талон A-002)"
+    assert 86390 <= await redis_client.ttl(f"notif:approaching:{second.id}") <= 86400
+    await delivery.deliver(redis_client, queue.id, "approaching")
+    assert len(calls) == 1
 
 
-async def test_call_next_notifies_new_position_four_ticket_each_time_without_duplicates(
+async def test_call_next_notifies_new_position_two_ticket_each_time_without_duplicates(
     client, db_session, make_user, make_organization, monkeypatch
 ):
     _configure_vapid(monkeypatch)
@@ -209,16 +230,12 @@ async def test_call_next_notifies_new_position_four_ticket_each_time_without_dup
     await login(client, "push-op3@example.com", password)
     await client.post(f"/api/operator/cabinets/{cabinet.id}/select")
 
-    # Ticket 1 called (its own "you're called" push) -> waiting becomes
-    # [2,3,4,5,6]: notify the first four (0..3 people ahead), each once.
     await client.post("/api/operator/call-next")
-    assert len(approaching_titles()) == 4
+    await drain()
+    assert len(approaching_titles()) == 1
+    assert "A-003" in approaching_titles()[0]
     first_approaching = approaching_titles()[0]
 
-    # Free the cabinet, call again: ticket 2 called -> waiting is [3,4,5,6],
-    # position 4 is ticket 6: one more "approaching" push, but ticket 4
-    # (already notified above) must not be pushed again even though it
-    # shifted position in the meantime.
     result = await db_session.execute(
         select(Ticket).where(Ticket.queue_id == queue.id, Ticket.status == TicketStatus.called)
     )
@@ -227,9 +244,10 @@ async def test_call_next_notifies_new_position_four_ticket_each_time_without_dup
     await client.post(f"/api/operator/tickets/{current.id}/finish")
     await client.post("/api/operator/call-next")
 
-    assert len(approaching_titles()) == 5
+    await drain()
+    assert len(approaching_titles()) == 2
     assert approaching_titles()[0] == first_approaching  # unchanged, not repeated
-    assert approaching_titles()[4] != first_approaching  # a different ticket this time
+    assert "A-004" in approaching_titles()[1]
 
 
 async def test_missed_call_push_uses_client_language(db_session, make_organization, monkeypatch):
@@ -245,11 +263,12 @@ async def test_missed_call_push_uses_client_language(db_session, make_organizati
     calls = []
     monkeypatch.setattr(notifications, 'webpush', lambda **kw: calls.append(kw))
     await tickets_service.mark_no_show(db_session, redis_client, ticket=ticket, actor_type=AuditActorType.user, actor_id=None)
+    await drain()
     assert _payloads(calls)[0]['title'].startswith('Missed call')
     assert _payloads(calls)[0]['ticket_id'] == str(ticket.id)
 
 
-async def test_short_queue_also_gets_approaching_notification(db_session, make_organization, monkeypatch):
+async def test_first_in_line_gets_no_approaching_notification(db_session, make_organization, monkeypatch):
     _configure_vapid(monkeypatch)
     org = await make_organization(name='Short queue')
     queue = await _make_queue(db_session, org)
@@ -257,7 +276,47 @@ async def test_short_queue_also_gets_approaching_notification(db_session, make_o
     ticket = await _make_waiting_ticket(db_session, org, queue, number=1, client=visitor)
     calls = []
     monkeypatch.setattr(notifications, 'webpush', lambda **kw: calls.append(kw))
-    await tickets_service._notify_approaching_position(db_session, queue)
-    await tickets_service._notify_approaching_position(db_session, queue)
-    assert len(calls) == 1
-    assert _payloads(calls)[0]['ticket_id'] == str(ticket.id)
+    await delivery.deliver(redis_client, queue.id, "approaching")
+    assert not calls
+    assert not await redis_client.exists(f"notif:approaching:{ticket.id}")
+
+
+async def test_telegram_and_push_on_leave_and_call(db_session, make_organization, monkeypatch):
+    _configure_vapid(monkeypatch)
+    monkeypatch.setattr(telegram, "enabled", lambda: True)
+    send = AsyncMock(return_value=True)
+    monkeypatch.setattr(telegram, "send_message", send)
+    calls = []
+    monkeypatch.setattr(notifications, "webpush", lambda **kw: calls.append(kw))
+    org = await make_organization(default_language="en")
+    queue = await _make_queue(db_session, org)
+    owner = await _make_subscribed_client(db_session, "https://push.example.com/leaving")
+    first = await _make_waiting_ticket(db_session, org, queue, number=1, client=owner)
+    await _make_waiting_ticket(db_session, org, queue, number=2)
+    person = await _make_subscribed_client(db_session, "https://push.example.com/visitor")
+    third = await _make_waiting_ticket(db_session, org, queue, number=3, client=person)
+    await redis_client.set(f"ticket_tg:{third.id}", "234", ex=86400)
+    await tickets_service.leave(db_session, redis_client, ticket=first, client=owner)
+    await drain()
+    assert len(calls) == send.await_count == 1
+    assert "1 person ahead" in send.await_args.args[1]
+    third.status = TicketStatus.called
+    third.cabinet_id = (await _make_cabinet(db_session, org, queue, "Desk 10")).id
+    await db_session.commit()
+    await delivery.deliver(redis_client, queue.id, "called", third.id)
+    assert len(calls) == send.await_count == 2
+    assert send.await_args.args[0] == 234 and "Desk 10" in send.await_args.args[1]
+
+
+async def test_notification_channels_are_independent(monkeypatch):
+    import uuid
+    from unittest.mock import AsyncMock
+    notice = delivery.Notice(uuid.uuid4(), None, "en", None, {})
+    monkeypatch.setattr(delivery, "prepare", AsyncMock(return_value=notice))
+    broken = AsyncMock(spec=delivery.NotificationChannel)
+    broken.send.side_effect = TimeoutError
+    other = AsyncMock(spec=delivery.NotificationChannel)
+    monkeypatch.setattr(delivery, "CHANNELS", (broken, other))
+    await delivery.deliver(redis_client, uuid.uuid4(), "approaching")
+    broken.send.assert_awaited_once()
+    other.send.assert_awaited_once_with(notice, redis_client)

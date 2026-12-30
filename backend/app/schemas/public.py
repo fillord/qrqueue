@@ -52,6 +52,8 @@ class CabinetInfo(BaseModel):
 
 
 class TicketDetailOut(TicketSummaryOut):
+    push_available: bool = False
+    telegram_bot_username: str | None = None
     brand_color: str | None = None
     logo_url: str | None = None
     started_at: datetime | None = None

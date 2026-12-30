@@ -91,6 +91,8 @@ export interface ServiceOption {
 }
 
 export interface TicketDetail extends TicketSummary, Branding {
+  push_available?: boolean
+  telegram_bot_username?: string | null
   started_at?: string | null
   organization_name: string
   queue_name: string

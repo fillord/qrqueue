@@ -25,6 +25,7 @@ const AdminWorkforcePage = lazy(() => import('../pages/admin/AdminWorkforcePage'
 const AttendanceKioskPage = lazy(() => import('../pages/attendance/AttendanceKioskPage'))
 const AttendancePhonePage = lazy(() => import('../pages/attendance/AttendancePhonePage'))
 const AttendanceEnrollPage = lazy(() => import('../pages/attendance/AttendanceEnrollPage'))
+const DemoPage = lazy(() => import('../pages/demo/DemoPage'))
 const LandingPage = lazy(() => import('../pages/landing/LandingPage'))
 const LoginPage = lazy(() => import('../pages/login/LoginPage'))
 const ProfilePage = lazy(() => import('../pages/profile/ProfilePage'))
@@ -49,6 +50,7 @@ export default function AppRouter() {
   return (
     <Suspense fallback={<div className="ob-loading" role="status" aria-busy="true" />}>
       <Routes>
+        <Route path="/demo" element={<DemoPage />} />
         {/* TV screens run fullscreen, chrome-free — no shared app header. */}
         <Route path="/tv/pair" element={<TvPairPage />} />
         <Route path="/tv" element={<TvPage />} />

@@ -118,3 +118,51 @@ async def test_client_binding_immediately_reports_current_position(db_session, m
         assert 'Перед вами 3 человека' in send.call_args[0][1]
     finally:
         await redis_client.delete(f'telegram:link:{code}')
+
+
+async def test_ticket_start_and_public_channels(client, db_session, make_organization, monkeypatch):
+    org = await make_organization(default_language=Language.kk)
+    queue = await _make_queue(db_session, org)
+    owner = await _make_subscribed_client(db_session, "https://push.example.com/ticket")
+    await _make_waiting_ticket(db_session, org, queue, number=1)
+    ticket = await _make_waiting_ticket(db_session, org, queue, number=2, client=owner)
+    app.dependency_overrides[current_client] = lambda: owner
+    url = f"/api/public/tickets/{ticket.id}"
+    for key in ("telegram_bot_token", "vapid_private_key", "vapid_public_key"):
+        monkeypatch.setattr(telegram.settings, key, None)
+    before = (await client.get(url)).json()
+    assert before["push_available"] is False and before["telegram_bot_username"] is None
+    for key in ("telegram_bot_token", "vapid_private_key", "vapid_public_key"):
+        monkeypatch.setattr(telegram.settings, key, "test")
+    monkeypatch.setattr(telegram.settings, "telegram_bot_username", "@OmniBookTestBot")
+    after = (await client.get(url)).json()
+    assert after["push_available"] is True and after["telegram_bot_username"] == "OmniBookTestBot"
+    send = AsyncMock(return_value=True)
+    monkeypatch.setattr(telegram, "send_message", send)
+
+    async def message(text, chat=54321):
+        await telegram.handle_update(db_session, redis_client, {
+            "message": {"chat": {"type": "private", "id": chat}, "text": text}
+        })
+        return send.await_args.args[1]
+
+    key = f"ticket_tg:{ticket.id}"
+    start = f"/start ticket_{ticket.id}"
+    answer = await message(start)
+    assert ticket.display_number in answer and "Алдыңызда: 1" in answer
+    assert await redis_client.get(key) == "54321"
+    assert 86395 <= await redis_client.ttl(key) <= 86400
+    assert ticket.display_number not in await message(start, 1234)
+    await message("/stop")
+    assert not await redis_client.exists(key)
+    ticket.status = TicketStatus.called
+    await db_session.commit()
+    assert "Алдыңызда: 0" in await message(start)
+    await message("/stop")
+    neutral = await message("/start ticket_invalid")
+    assert neutral == await message("/start ticket_00000000-0000-0000-0000-000000000000")
+    for state in (TicketStatus.served, TicketStatus.left):
+        ticket.status = state
+        await db_session.commit()
+        assert neutral == await message(start)
+        assert not await redis_client.exists(key)

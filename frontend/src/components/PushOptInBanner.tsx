@@ -1,57 +1,37 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-
 import { getVapidPublicKey, subscribePush } from '../api/push'
 import { isPushSupported, registerServiceWorker, subscribeToPush } from '../lib/push'
 
-/**
- * Shown on /t/:id while notification permission hasn't been decided yet.
- * Any failure along the way (unsupported browser, denied prompt, no VAPID
- * key configured server-side, network hiccup) just hides the banner —
- * never breaks the ticket page itself.
- */
 export default function PushOptInBanner() {
   const { t } = useTranslation()
-  const [visible, setVisible] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [state, setState] = useState<'ready' | 'busy' | 'enabled' | 'unavailable'>('ready')
 
-  useEffect(() => {
-    if (!isPushSupported()) return
-    if (Notification.permission === 'default') setVisible(true)
-  }, [])
-
-  async function handleEnable() {
-    setBusy(true)
+  async function enable() {
+    setState('busy')
     try {
-      const { public_key: publicKey } = await getVapidPublicKey()
-      if (!publicKey) return
-
-      const registration = await registerServiceWorker()
-      if (!registration) return
-
-      const subscription = await subscribeToPush(registration, publicKey)
-      if (subscription) await subscribePush(subscription)
+      // Request permission directly in the click handler, before any network await.
+      if (!isPushSupported() || await Notification.requestPermission() !== 'granted') {
+        setState('unavailable')
+        return
+      }
+      const [{ public_key }, registration] = await Promise.all([getVapidPublicKey(), registerServiceWorker()])
+      const subscription = registration && public_key && await subscribeToPush(registration, public_key)
+      if (!subscription) {
+        setState('unavailable')
+        return
+      }
+      await subscribePush(subscription)
+      setState('enabled')
     } catch {
-      // denied, unsupported quirk, network hiccup — just hide, nothing breaks
-    } finally {
-      setBusy(false)
-      setVisible(false)
+      setState('unavailable')
     }
   }
 
-  if (!visible) return null
-
-  return (
-    <div className="push-banner">
-      <span className="push-banner__text">{t('ticket.push.prompt')}</span>
-      <div className="push-banner__actions">
-        <button type="button" disabled={busy} onClick={() => void handleEnable()}>
-          {t('ticket.push.enable')}
-        </button>
-        <button type="button" className="push-banner__dismiss" onClick={() => setVisible(false)}>
-          {t('ticket.push.dismiss')}
-        </button>
-      </div>
-    </div>
-  )
+  if (state === 'enabled' || state === 'unavailable') {
+    return <span role="status">{t('visitor.' + state)}</span>
+  }
+  return <button type="button" disabled={state === 'busy'} onClick={() => void enable()}>
+    {t('visitor.remind')}
+  </button>
 }

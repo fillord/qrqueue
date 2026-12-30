@@ -8,7 +8,6 @@ import { formatDuration } from '../../lib/time'
 import { confirmTicket, getMyTickets, leaveTicket } from '../../api/public'
 import type { TicketDetail } from '../../api/types'
 import PushOptInBanner from '../../components/PushOptInBanner'
-import TelegramTicketBanner from '../../components/TelegramTicketBanner'
 import RatingForm from '../../components/RatingForm'
 import { useTicket } from '../../hooks/useTicket'
 import { forgetTicketId, rememberTicketId } from '../../lib/ticketStorage'
@@ -197,6 +196,7 @@ function PassContext({ ticket }: { ticket: TicketDetail }) {
 }
 
 interface PassProps {
+  demo?: boolean
   ticket: TicketDetail
   submitting: boolean
   error: string | null
@@ -205,10 +205,10 @@ interface PassProps {
   onRated: (ticket: TicketDetail) => void
 }
 
-function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }: PassProps) {
+export function BoardingPass({ demo = false, ticket, submitting, error, onConfirm, onLeave, onRated }: PassProps) {
   const { t } = useTranslation()
   const { status } = ticket
-  const attached = status === 'waiting' || status === 'called'
+  const attached = status === 'waiting' || (!demo && status === 'called')
   const [ask, setAsk] = useState(false)
   // The final snapshot releases the cabinet. Keep the last destination on this pass only.
   const [destination, setDestination] = useState(ticket.cabinet?.label)
@@ -225,11 +225,11 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
     previous.current = ticket
     if (attached || (last.status !== status && (last.status === 'confirmed' || last.status === 'serving')))
       setTearing(null)
-    else if (last.status === 'waiting' || last.status === 'called') {
+    else if (last.status === 'waiting' || (!demo && last.status === 'called')) {
       if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) setTearing(last)
     }
     if (last.status !== status && status !== 'left') setAsk(false)
-  }, [ticket, attached, status])
+  }, [ticket, attached, status, demo])
   useEffect(() => {
     if (!tearing) return
     const timer = window.setTimeout(() => setTearing(null), TEAR_MS)
@@ -306,7 +306,7 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
                   →
                 </span>
                 <div>
-                  <span>{t('ob.room')}</span>
+                  <span>{t(demo && ticket.queue_id === 'window' ? 'visitor.window' : 'ob.room')}</span>
                   <strong
                     className={room ? 'bp-room' : 'bp-placeholder'}
                     data-long={(room?.length ?? 0) > 5}
@@ -363,6 +363,15 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
                         )}
                       </div>
                       <p>{t('ob.auto')}</p>
+                      {status === 'waiting' && (ticket.push_available || ticket.telegram_bot_username) && (
+                        <div className="bp-options">
+                          {ticket.push_available && <PushOptInBanner />}
+                          {ticket.telegram_bot_username && (
+                            <a href={`https://t.me/${ticket.telegram_bot_username}?start=ticket_${ticket.id}`}
+                              target="_blank" rel="noopener noreferrer">{t('visitor.telegram')}</a>
+                          )}
+                        </div>
+                      )}
                     </>
                   ))}
                 {leave}
@@ -375,11 +384,16 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
             {error}
           </p>
         )}
-        {status === 'confirmed' && !tearing && <div className="bp-after">{leave}</div>}
+        {(status === 'confirmed' || (demo && (status === 'called' || status === 'serving'))) && !tearing &&
+          <div className="bp-after">
+            {demo && status === 'called' && !ask && <button className="bp-primary" onClick={onConfirm}>{t('ticket.actions.imHere')}</button>}
+            {leave}
+          </div>}
         {status === 'served' && (
           <div className="bp-card">
             {ticket.rating == null ? (
-              <RatingForm ticketId={ticket.id} onSubmitted={onRated} />
+              <RatingForm ticketId={ticket.id} onSubmitted={onRated}
+                submit={demo ? async (_, rating) => ({ ...ticket, rating }) : undefined} />
             ) : (
               <p className="ticket-page__rating-thanks">{t('ticket.rating.thanks')}</p>
             )}
@@ -400,8 +414,6 @@ function BoardingPass({ ticket, submitting, error, onConfirm, onLeave, onRated }
               </p>
             )}
             {status === 'called' && !room && <p className="bp-card">{t('ticket.pass.waitForCabinet')}</p>}
-            <PushOptInBanner />
-            <TelegramTicketBanner ticketId={ticket.id} />
           </>
         )}
       </div>

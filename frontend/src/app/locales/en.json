@@ -9,40 +9,30 @@
   },
   "landing": {
     "hero": {
-      "title": "A calmer start to every visit.",
-      "subtitle": "Visitors take a ticket on their phone and know when to come in. Staff manage queues, rooms, and screens in one place.",
-      "eyebrow": "Online queue for clinics and services",
+      "title": "One queue system for your organization",
+      "subtitle": "Visitors take a ticket by QR code or at a kiosk. Staff call them to the right desk. Managers track wait times and workload.",
+      "eyebrow": "OmniBook Queue",
       "ctaPrimary": "Connect an organization",
       "ctaSecondary": "How it works",
       "visual": {
-        "qrLabel": "QR at the counter",
-        "ticketLabel": "Your number",
-        "callLabel": "Calling: counter 3",
         "previewLabel": "Example visitor ticket",
-        "screen": "Lobby screen",
-        "organization": "North Clinic",
         "status": "Wait to be called",
-        "queue": "Queue",
-        "queueName": "Blood tests",
         "ahead": "Ahead of you",
         "aheadValue": "2 people",
-        "estimate": "Estimated wait",
-        "estimateValue": "8 minutes",
-        "waitHint": "Your room will appear here when you're called",
-        "room": "Room 108",
-        "roomStatus": "In service"
+        "screen": "Now calling",
+        "queueName": "Document collection"
       }
     },
     "howItWorks": {
       "title": "How it works",
       "steps": {
         "qr": {
-          "title": "QR at the counter",
-          "description": "Each counter or window has its own QR code. It refreshes automatically, so it can't be reused or faked."
+          "title": "QR code or kiosk",
+          "description": "Display a QR code near the entrance or set up a lobby kiosk."
         },
         "scan": {
-          "title": "Scan",
-          "description": "The visitor points their phone camera at the code and joins the queue instantly, no app required."
+          "title": "Service selection",
+          "description": "Visitors choose a service and get a numbered ticket."
         },
         "wait": {
           "title": "Ticket and position",
@@ -58,8 +48,8 @@
       "title": "Who it's for",
       "items": {
         "clinics": {
-          "title": "Clinics and hospitals",
-          "description": "Patients wait in the hallway or outside, not crowded around the doctor's door."
+          "title": "Outpatient clinics",
+          "description": "Patients see their number and room on their phone."
         },
         "gov": {
           "title": "Public service centers",
@@ -72,6 +62,14 @@
         "universities": {
           "title": "Universities",
           "description": "Admissions and the registrar's office handle applicants and students through the same queue system."
+        },
+        "service": {
+          "title": "Service centers",
+          "description": "Separate repair drop-offs from order pickup."
+        },
+        "private": {
+          "title": "Private medical centers",
+          "description": "Direct visitors from reception to the right specialist."
         }
       }
     },
@@ -94,7 +92,7 @@
     },
     "cta": {
       "title": "Bring your organization online",
-      "subtitle": "Send us a request and we'll help set up the queue for your counters and services.",
+      "subtitle": "Leave your details to discuss services, desks and queue setup.",
       "form": {
         "name": "Name",
         "namePlaceholder": "How should we address you",
@@ -105,11 +103,12 @@
         "submit": "Send request",
         "submitting": "Sending…",
         "success": "Request sent. We'll be in touch shortly.",
-        "error": "Please fill in your name and contact details."
+        "error": "Could not send the request. Please try again.",
+        "invalid": "Please fill in your name and contact details."
       }
     },
     "footer": {
-      "rights": "© {{year}} Online Queue",
+      "rights": "© {{year}} OmniBook Queue",
       "staffLogin": "Staff sign in"
     }
   },
@@ -445,7 +444,8 @@
       "oneTicketPerOrg": "One active ticket per visitor across the organization",
       "save": "Save",
       "saved": "Saved",
-      "error": "Couldn't save. Please try again."
+      "error": "Couldn't save. Please try again.",
+      "branding": "Branding"
     },
     "analytics": {
       "title": "Analytics",

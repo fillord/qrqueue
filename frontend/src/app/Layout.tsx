@@ -13,19 +13,19 @@ export default function Layout() {
   const { t } = useTranslation()
   const { user, status, logout } = useAuth()
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const pathname = useLocation().pathname.replace(/\/+$/, '') || '/'
   const isLanding = pathname === '/'
 
   const work = pathname.startsWith('/operator') || pathname === '/registrar'
   const pass = pathname.startsWith('/t/')
 
   const scan = pathname === '/q'
-  const dashboard = /^\/(admin|sa)(\/|$)/.test(pathname)
+  const dashboard = pathname === '/profile' || /^\/(admin|sa)(\/|$)/.test(pathname)
   const [pageBrand, setPageBrand] = useState<PageBrand | null>(null)
   const brand = pageBrand ?? (work || dashboard ? user : null)
-  const theme = work ? 'ob-work' : pass ? 'ob-visitor' : scan ? 'ob-scan' : dashboard ? 'ob-console' : ''
+  const theme = work ? 'ob-work' : pass ? 'ob-visitor' : scan ? 'ob-scan' : dashboard ? 'ob-console' : isLanding ? 'ob-public' : ''
 
-  const assistant = !work && !pass && !scan && status === 'authenticated' && user?.assistant_enabled && (
+  const assistant = !isLanding && !work && !pass && !scan && status === 'authenticated' && user?.assistant_enabled && (
     <Suspense fallback={null}>
       <AssistantPet user={user} />
     </Suspense>
@@ -34,6 +34,10 @@ export default function Layout() {
   async function handleLogout() {
     await logout()
     navigate('/login', { replace: true })
+  }
+
+  if (pathname === '/login') {
+    return <main className="app-shell ob-public"><Outlet /></main>
   }
 
   return (
@@ -60,7 +64,7 @@ export default function Layout() {
         {isLanding && (
           <nav className="app-header__landing-nav" aria-label={t('dashboard.navigation')}>
             <a href="#how-it-works">{t('landing.hero.ctaSecondary')}</a>
-            <a href="#cta-form">{t('landing.segments.title')}</a>
+            <a href="#segments">{t('landing.segments.title')}</a>
           </nav>
         )}
         <div className="app-header__right">

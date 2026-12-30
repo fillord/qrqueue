@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.api.deps import current_admin, current_organization_id
+from app.api.deps import active_hr_organization, current_admin, current_hr_organization_id
 from app.clock import utcnow
 from app.db import get_db
 from app.models.attendance import AttendanceEvent, AttendanceKiosk, Employee, EmployeeWorkSchedule
@@ -154,7 +154,7 @@ async def current_kiosk(db: AsyncSession = Depends(get_db), x_kiosk_token: str |
     kiosk = await db.scalar(select(AttendanceKiosk).where(AttendanceKiosk.token_digest == digest, AttendanceKiosk.deleted_at.is_(None)))
     if kiosk is None:
         raise ServiceError("kiosk_not_paired", 401)
-    await _active_org(db, kiosk.organization_id)
+    await active_hr_organization(db, kiosk.organization_id)
     return kiosk
 
 
@@ -198,13 +198,6 @@ async def _employee(db: AsyncSession, organization_id: uuid.UUID, employee_id: u
     return employee
 
 
-async def _active_org(db: AsyncSession, organization_id: uuid.UUID) -> Organization:
-    org = await db.get(Organization, organization_id)
-    if org is None or org.deleted_at is not None or not org.is_active:
-        raise ServiceError("organization_unavailable", 404)
-    return org
-
-
 async def _department(db: AsyncSession, organization_id: uuid.UUID, department_id: uuid.UUID) -> Department:
     department = await db.get(Department, department_id)
     if department is None or department.organization_id != organization_id:
@@ -228,7 +221,7 @@ async def _available_code(db: AsyncSession, organization_id: uuid.UUID, used: se
 
 
 @router.get("/admin/employees")
-async def list_employees(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> list[dict]:
+async def list_employees(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> list[dict]:
     rows = (await db.execute(select(Employee, Department.name).outerjoin(Department, Employee.department_id == Department.id).where(
         Employee.organization_id == organization_id, Employee.deleted_at.is_(None)).order_by(Employee.full_name))).all()
     schedule_rows = (await db.scalars(select(EmployeeWorkSchedule).where(
@@ -240,8 +233,7 @@ async def list_employees(db: AsyncSession = Depends(get_db), actor: User = Depen
 
 
 @router.post("/admin/employees", status_code=201)
-async def create_employee(payload: EmployeeCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    await _active_org(db, organization_id)
+async def create_employee(payload: EmployeeCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     if len(payload.full_name.strip()) < 2:
         raise ServiceError("employee_name_invalid", 422)
     await db.execute(select(Organization.id).where(Organization.id == organization_id).with_for_update())
@@ -269,7 +261,7 @@ async def create_employee(payload: EmployeeCreate, db: AsyncSession = Depends(ge
 @router.put("/admin/employees/{employee_id}/schedule")
 async def replace_employee_schedule(employee_id: uuid.UUID, payload: WorkScheduleReplace,
                                     db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
-                                    organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+                                    organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, employee_id)
     await db.execute(delete(EmployeeWorkSchedule).where(
         EmployeeWorkSchedule.organization_id == organization_id,
@@ -287,7 +279,7 @@ async def replace_employee_schedule(employee_id: uuid.UUID, payload: WorkSchedul
 
 
 @router.patch("/admin/employees/{employee_id}")
-async def update_employee(employee_id: uuid.UUID, payload: EmployeeUpdate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def update_employee(employee_id: uuid.UUID, payload: EmployeeUpdate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     await db.execute(select(Organization.id).where(Organization.id == organization_id).with_for_update())
     employee = await _employee(db, organization_id, employee_id)
     if "department_id" in payload.model_fields_set:
@@ -312,7 +304,7 @@ async def update_employee(employee_id: uuid.UUID, payload: EmployeeUpdate, db: A
 
 
 @router.delete("/admin/employees/{employee_id}", status_code=204)
-async def archive_employee(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> None:
+async def archive_employee(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> None:
     employee = await _employee(db, organization_id, employee_id)
     employee.deleted_at = utcnow()
     employee.is_active = False
@@ -329,7 +321,7 @@ async def archive_employee(employee_id: uuid.UUID, db: AsyncSession = Depends(ge
 
 
 @router.post("/admin/employees/{employee_id}/reset-code")
-async def reset_code(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def reset_code(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, employee_id)
     await db.execute(select(Organization.id).where(Organization.id == organization_id).with_for_update())
     code, employee.code_digest = await _available_code(db, organization_id)
@@ -340,7 +332,7 @@ async def reset_code(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db),
 
 
 @router.post("/admin/employees/{employee_id}/face")
-async def enroll_face(employee_id: uuid.UUID, payload: EnrollCapture, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def enroll_face(employee_id: uuid.UUID, payload: EnrollCapture, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, employee_id)
     if not payload.consent_confirmed:
         raise ServiceError("face_consent_required", 422)
@@ -357,7 +349,7 @@ async def enroll_face(employee_id: uuid.UUID, payload: EnrollCapture, db: AsyncS
 
 
 @router.delete("/admin/employees/{employee_id}/face", status_code=204)
-async def remove_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> None:
+async def remove_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> None:
     employee = await _employee(db, organization_id, employee_id)
     employee.face_template = None
     employee.face_consent_at = None
@@ -370,7 +362,7 @@ async def remove_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/admin/employees/{employee_id}/pending-face-photo")
-async def pending_face_photo(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> Response:
+async def pending_face_photo(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> Response:
     employee = await _employee(db, organization_id, employee_id)
     if employee.pending_face_template is None or employee.pending_face_photo is None:
         raise ServiceError("face_review_photo_missing", 404)
@@ -379,7 +371,7 @@ async def pending_face_photo(employee_id: uuid.UUID, db: AsyncSession = Depends(
 
 
 @router.post("/admin/employees/{employee_id}/approve-face")
-async def approve_face(employee_id: uuid.UUID, payload: FaceApproval, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def approve_face(employee_id: uuid.UUID, payload: FaceApproval, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, employee_id)
     await db.execute(select(Employee.id).where(Employee.id == employee.id).with_for_update())
     if employee.pending_face_template is None or employee.pending_face_consent_at is None:
@@ -405,7 +397,7 @@ async def approve_face(employee_id: uuid.UUID, payload: FaceApproval, db: AsyncS
 
 
 @router.post("/admin/employees/{employee_id}/reject-face")
-async def reject_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def reject_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, employee_id)
     employee.pending_face_template = None
     employee.pending_face_photo = None
@@ -417,7 +409,7 @@ async def reject_face(employee_id: uuid.UUID, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/admin/employees/template")
-async def employee_template(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> Response:
+async def employee_template(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> Response:
     departments = (await db.scalars(select(Department).where(Department.organization_id == organization_id, Department.is_active.is_(True)).order_by(Department.name))).all()
     workbook = Workbook()
     sheet = workbook.active
@@ -445,7 +437,7 @@ async def employee_template(db: AsyncSession = Depends(get_db), actor: User = De
 
 
 @router.post("/admin/employees/import")
-async def import_employees(request: Request, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def import_employees(request: Request, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     content_length = request.headers.get("content-length")
     if content_length is not None and (not content_length.isdigit() or int(content_length) > MAX_IMPORT_BYTES):
         raise ServiceError("excel_too_large", 413)
@@ -496,13 +488,13 @@ def _settings_view(org: Organization) -> dict:
 
 
 @router.get("/admin/settings")
-async def get_attendance_settings(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    return _settings_view(await _active_org(db, organization_id))
+async def get_attendance_settings(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    return _settings_view(await active_hr_organization(db, organization_id))
 
 
 @router.patch("/admin/settings")
-async def update_attendance_settings(payload: AttendanceSettingsUpdate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    org = await _active_org(db, organization_id)
+async def update_attendance_settings(payload: AttendanceSettingsUpdate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    org = await active_hr_organization(db, organization_id)
     changes = {key: value for key, value in payload.model_dump(exclude_unset=True).items() if value is not None}
     if changes.get("geo_enabled", org.attendance_geo_enabled) and any(
         changes.get(key, getattr(org, f"attendance_{key}")) is None
@@ -518,8 +510,8 @@ async def update_attendance_settings(payload: AttendanceSettingsUpdate, db: Asyn
 
 
 @router.post("/admin/settings/rotate-enrollment-qr")
-async def rotate_enrollment_qr(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    org = await _active_org(db, organization_id)
+async def rotate_enrollment_qr(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    org = await active_hr_organization(db, organization_id)
     org.attendance_enrollment_version += 1
     await log_action(db, actor_type=AuditActorType.user, actor_id=actor.id, action="attendance.enrollment_qr_rotated", entity_type="organization", entity_id=organization_id, organization_id=organization_id)
     await db.commit()
@@ -527,8 +519,8 @@ async def rotate_enrollment_qr(db: AsyncSession = Depends(get_db), actor: User =
 
 
 @router.get("/admin/stats")
-async def attendance_stats(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    org = await _active_org(db, organization_id)
+async def attendance_stats(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
+    org = await active_hr_organization(db, organization_id)
     now = utcnow()
     today = now.astimezone(ZoneInfo(org.timezone)).date()
     start = datetime.combine(today - timedelta(days=6), time.min, tzinfo=ZoneInfo(org.timezone))
@@ -567,16 +559,16 @@ async def attendance_stats(db: AsyncSession = Depends(get_db), actor: User = Dep
 @router.get("/admin/report")
 async def attendance_report(date_from: date, date_to: date, department_id: uuid.UUID | None = None,
                             db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
-                            organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+                            organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     from app.services.workforce import build_report
-    org = await _active_org(db, organization_id)
+    org = await active_hr_organization(db, organization_id)
     return await build_report(db, org, date_from, date_to, department_id)
 
 
 @router.get("/enroll/context")
 async def enrollment_context(token: str, db: AsyncSession = Depends(get_db)) -> dict:
     organization_id, version = verify_enrollment_token(token)
-    org = await _active_org(db, organization_id)
+    org = await active_hr_organization(db, organization_id)
     if not org.attendance_enrollment_enabled or org.attendance_enrollment_version != version:
         raise ServiceError("enrollment_link_invalid", 404)
     return {"organization_name": org.name}
@@ -588,7 +580,7 @@ async def submit_enrollment(payload: EnrollmentCapture, request: Request, db: As
         raise ServiceError("face_consent_required", 422)
     await enforce_rate_limit(redis, scope="attendance-enroll-ip", key=client_ip(request), limit=5)
     organization_id, version = verify_enrollment_token(payload.token)
-    org = await _active_org(db, organization_id)
+    org = await active_hr_organization(db, organization_id)
     if not org.attendance_enrollment_enabled or org.attendance_enrollment_version != version:
         raise ServiceError("enrollment_link_invalid", 404)
     digest = code_digest(organization_id, payload.code)
@@ -609,11 +601,11 @@ async def submit_enrollment(payload: EnrollmentCapture, request: Request, db: As
 
 
 @router.get("/admin/events")
-async def list_events(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id), day: date | None = None, limit: int = 500) -> list[dict]:
+async def list_events(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id), day: date | None = None, limit: int = 500) -> list[dict]:
     limit = max(1, min(limit, 500))
     query = select(AttendanceEvent, Employee).join(Employee, AttendanceEvent.employee_id == Employee.id).where(AttendanceEvent.organization_id == organization_id)
     if day is not None:
-        org = await _active_org(db, organization_id)
+        org = await active_hr_organization(db, organization_id)
         start = datetime.combine(day, time.min, tzinfo=ZoneInfo(org.timezone))
         end = datetime.combine(day + timedelta(days=1), time.min, tzinfo=ZoneInfo(org.timezone))
         query = query.where(AttendanceEvent.occurred_at >= start, AttendanceEvent.occurred_at < end)
@@ -622,7 +614,7 @@ async def list_events(db: AsyncSession = Depends(get_db), actor: User = Depends(
 
 
 @router.patch("/admin/events/{event_id}")
-async def correct_event(event_id: uuid.UUID, payload: EventCorrection, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def correct_event(event_id: uuid.UUID, payload: EventCorrection, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     event = await db.get(AttendanceEvent, event_id)
     if event is None or event.organization_id != organization_id:
         raise ServiceError("attendance_event_not_found", 404)
@@ -645,7 +637,7 @@ async def correct_event(event_id: uuid.UUID, payload: EventCorrection, db: Async
 
 
 @router.post("/admin/events", status_code=201)
-async def add_manual_event(payload: ManualEvent, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def add_manual_event(payload: ManualEvent, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     employee = await _employee(db, organization_id, payload.employee_id)
     if payload.occurred_at.tzinfo is None or payload.occurred_at > utcnow() + timedelta(minutes=5) or len(payload.reason.strip()) < 5:
         raise ServiceError("attendance_time_invalid", 422)
@@ -661,7 +653,7 @@ async def add_manual_event(payload: ManualEvent, db: AsyncSession = Depends(get_
 
 
 @router.get("/admin/kiosks")
-async def list_kiosks(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> list[dict]:
+async def list_kiosks(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> list[dict]:
     kiosks = (await db.scalars(select(AttendanceKiosk).where(
         AttendanceKiosk.organization_id == organization_id, AttendanceKiosk.deleted_at.is_(None)
     ).order_by(AttendanceKiosk.created_at))).all()
@@ -669,8 +661,7 @@ async def list_kiosks(db: AsyncSession = Depends(get_db), actor: User = Depends(
 
 
 @router.post("/admin/kiosks", status_code=201)
-async def create_kiosk(payload: KioskCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
-    await _active_org(db, organization_id)
+async def create_kiosk(payload: KioskCreate, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     name = payload.name.strip()
     if len(name) < 2:
         raise ServiceError("kiosk_name_invalid", 422)
@@ -683,7 +674,7 @@ async def create_kiosk(payload: KioskCreate, db: AsyncSession = Depends(get_db),
 
 
 @router.post("/admin/kiosks/{kiosk_id}/unpair")
-async def unpair_kiosk(kiosk_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> dict:
+async def unpair_kiosk(kiosk_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> dict:
     kiosk = await db.scalar(select(AttendanceKiosk).where(AttendanceKiosk.id == kiosk_id, AttendanceKiosk.organization_id == organization_id, AttendanceKiosk.deleted_at.is_(None)).with_for_update())
     if kiosk is None:
         raise ServiceError("kiosk_not_found", 404)
@@ -696,7 +687,7 @@ async def unpair_kiosk(kiosk_id: uuid.UUID, db: AsyncSession = Depends(get_db), 
 
 
 @router.delete("/admin/kiosks/{kiosk_id}", status_code=204)
-async def archive_kiosk(kiosk_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_organization_id)) -> None:
+async def archive_kiosk(kiosk_id: uuid.UUID, db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin), organization_id: uuid.UUID = Depends(current_hr_organization_id)) -> None:
     kiosk = await db.scalar(select(AttendanceKiosk).where(AttendanceKiosk.id == kiosk_id, AttendanceKiosk.organization_id == organization_id, AttendanceKiosk.deleted_at.is_(None)).with_for_update())
     if kiosk is None:
         raise ServiceError("kiosk_not_found", 404)
@@ -713,7 +704,7 @@ async def pair_kiosk(payload: KioskPair, request: Request, db: AsyncSession = De
     kiosk = await db.scalar(select(AttendanceKiosk).where(AttendanceKiosk.pairing_code == payload.code, AttendanceKiosk.deleted_at.is_(None)).with_for_update())
     if kiosk is None:
         raise ServiceError("kiosk_pairing_invalid", 404)
-    await _active_org(db, kiosk.organization_id)
+    await active_hr_organization(db, kiosk.organization_id)
     token = secrets.token_hex(32)
     kiosk.token_digest = hashlib.sha256(token.encode()).hexdigest()
     kiosk.pairing_code = None
@@ -737,7 +728,7 @@ async def kiosk_qr(kiosk: AttendanceKiosk = Depends(current_kiosk)) -> dict:
 
 @router.get("/kiosk/enrollment-qr")
 async def kiosk_enrollment_qr(db: AsyncSession = Depends(get_db), kiosk: AttendanceKiosk = Depends(current_kiosk)) -> dict:
-    org = await _active_org(db, kiosk.organization_id)
+    org = await active_hr_organization(db, kiosk.organization_id)
     if not org.attendance_enrollment_enabled or not org.attendance_enrollment_on_kiosk:
         return {"token": None}
     return {"token": enrollment_token(org.id, org.attendance_enrollment_version)}
@@ -763,7 +754,7 @@ async def kiosk_mark(payload: FaceCapture, request: Request, db: AsyncSession = 
 @router.get("/phone/context")
 async def phone_context(token: str, db: AsyncSession = Depends(get_db)) -> dict:
     organization_id = verify_qr(token)
-    org = await _active_org(db, organization_id)
+    org = await active_hr_organization(db, organization_id)
     return {"organization_name": org.name, "session_token": phone_session_token(organization_id),
             "geo_required": org.attendance_geo_enabled}
 
@@ -772,7 +763,7 @@ async def phone_context(token: str, db: AsyncSession = Depends(get_db)) -> dict:
 async def phone_mark(payload: PhoneMarkCapture, request: Request, db: AsyncSession = Depends(get_db), redis: Redis = Depends(get_redis)) -> dict:
     await enforce_rate_limit(redis, scope="attendance-phone-ip", key=client_ip(request), limit=8)
     organization_id = verify_phone_session(payload.token)
-    org = await _active_org(db, organization_id)
+    org = await active_hr_organization(db, organization_id)
     if org.attendance_geo_enabled:
         if payload.latitude is None or payload.longitude is None or payload.accuracy_m is None:
             raise ServiceError("attendance_geo_required", 422)

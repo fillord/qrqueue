@@ -34,7 +34,8 @@ async def run_reminders_once(db: AsyncSession, redis: Redis, *, now=None):
         return
     now = now or utcnow()
     orgs = (await db.scalars(select(Organization).join(Employee, Employee.organization_id == Organization.id).where(
-        Organization.is_active.is_(True), Organization.deleted_at.is_(None), Employee.is_active.is_(True),
+        Organization.is_active.is_(True), Organization.deleted_at.is_(None), Organization.hr_enabled.is_(True),
+        Employee.is_active.is_(True),
         Employee.deleted_at.is_(None), Employee.telegram_chat_id.is_not(None)).distinct())).all()
     for org in orgs:
         day = now.astimezone(ZoneInfo(org.timezone)).date()

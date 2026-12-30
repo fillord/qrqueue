@@ -91,7 +91,7 @@ def test_face_capture_checks_consistency_without_movement(monkeypatch):
 
 
 async def test_employee_schedule_and_detailed_report(client, db_session, make_user, make_organization):
-    org = await make_organization(name='Scheduled Org', timezone='UTC')
+    org = await make_organization(hr_enabled=True, name='Scheduled Org', timezone='UTC')
     admin, password = await make_user(email='schedule-admin@example.com', role=UserRole.org_admin, organization_id=org.id)
     department = Department(organization_id=org.id, name='Diagnostics')
     db_session.add(department)
@@ -150,8 +150,8 @@ async def test_employee_schedule_and_detailed_report(client, db_session, make_us
 
 
 async def test_admin_scoping_enrollment_and_phone_marks(client, db_session, make_user, make_organization, monkeypatch):
-    org_a = await make_organization(name='Attendance A')
-    org_b = await make_organization(name='Attendance B')
+    org_a = await make_organization(hr_enabled=True, name='Attendance A')
+    org_b = await make_organization(hr_enabled=True, name='Attendance B')
     admin_a, password_a = await make_user(email='attendance-a@example.com', role=UserRole.org_admin, organization_id=org_a.id)
     admin_b, password_b = await make_user(email='attendance-b@example.com', role=UserRole.org_admin, organization_id=org_b.id)
     vector = np.zeros(128, dtype=np.float32)
@@ -216,7 +216,7 @@ async def test_admin_scoping_enrollment_and_phone_marks(client, db_session, make
 
 
 async def test_phone_geofence_is_enforced_but_paired_kiosk_still_marks(client, db_session, make_user, make_organization, monkeypatch):
-    org = await make_organization(name='Geofenced attendance')
+    org = await make_organization(hr_enabled=True, name='Geofenced attendance')
     admin, password = await make_user(email='attendance-geo@example.com', role=UserRole.org_admin, organization_id=org.id)
     vector = np.zeros(128, dtype=np.float32)
     vector[0] = 1
@@ -265,8 +265,8 @@ async def test_phone_geofence_is_enforced_but_paired_kiosk_still_marks(client, d
 
 
 async def test_kiosk_recognition_is_organization_scoped(client, db_session, make_user, make_organization, monkeypatch):
-    org_a = await make_organization(name='Kiosk A')
-    org_b = await make_organization(name='Kiosk B')
+    org_a = await make_organization(hr_enabled=True, name='Kiosk A')
+    org_b = await make_organization(hr_enabled=True, name='Kiosk B')
     admin, password = await make_user(email='kiosk-admin@example.com', role=UserRole.org_admin, organization_id=org_a.id)
     vector = np.zeros(128, dtype=np.float32)
     vector[0] = 1
@@ -301,8 +301,8 @@ async def test_kiosk_recognition_is_organization_scoped(client, db_session, make
 
 
 async def test_kiosk_pairing_unpair_and_admin_scope(client, make_user, make_organization):
-    org_a = await make_organization(name='Pair A')
-    org_b = await make_organization(name='Pair B')
+    org_a = await make_organization(hr_enabled=True, name='Pair A')
+    org_b = await make_organization(hr_enabled=True, name='Pair B')
     admin_a, password_a = await make_user(email='pair-a@example.com', role=UserRole.org_admin, organization_id=org_a.id)
     admin_b, password_b = await make_user(email='pair-b@example.com', role=UserRole.org_admin, organization_id=org_b.id)
     assert (await client.get('/api/attendance/kiosk/state')).status_code == 401
@@ -332,7 +332,7 @@ async def test_kiosk_pairing_unpair_and_admin_scope(client, make_user, make_orga
 
 
 async def test_kiosk_requires_two_valid_frames(client, make_user, make_organization):
-    org = await make_organization(name='Frame Gate')
+    org = await make_organization(hr_enabled=True, name='Frame Gate')
     admin, password = await make_user(email='frame-gate@example.com', role=UserRole.org_admin, organization_id=org.id)
     await login(client, admin.email, password)
     _, headers = await pair_kiosk(client)
@@ -342,7 +342,7 @@ async def test_kiosk_requires_two_valid_frames(client, make_user, make_organizat
 
 
 async def test_employee_import_rejects_unknown_department_atomically(client, db_session, make_user, make_organization, monkeypatch):
-    org = await make_organization(name='Import Org')
+    org = await make_organization(hr_enabled=True, name='Import Org')
     admin, password = await make_user(email='import-admin@example.com', role=UserRole.org_admin, organization_id=org.id)
     department = Department(organization_id=org.id, name='Терапия')
     db_session.add(department)
@@ -369,7 +369,7 @@ async def test_employee_import_rejects_unknown_department_atomically(client, db_
 
 
 async def test_static_enrollment_requires_admin_approval(client, db_session, make_user, make_organization, monkeypatch):
-    org = await make_organization(name='Enroll Org')
+    org = await make_organization(hr_enabled=True, name='Enroll Org')
     admin, password = await make_user(email='enroll-admin@example.com', role=UserRole.org_admin, organization_id=org.id)
     department = Department(organization_id=org.id, name='Регистратура')
     db_session.add(department)

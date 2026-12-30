@@ -117,7 +117,8 @@ async def handle_update(db: AsyncSession, redis: Redis, update: dict):
                 return
             if isinstance(subject, Employee):
                 org = await db.get(Organization, subject.organization_id)
-                if subject.deleted_at or not subject.is_active or not org or not org.is_active or org.deleted_at:
+                if (subject.deleted_at or not subject.is_active or not org or not org.is_active
+                        or org.deleted_at or not org.hr_enabled):
                     return
                 labels = _LABELS.get(org.default_language, _LABELS["ru"])
                 await log_action(db, actor_type=AuditActorType.system, actor_id=None,

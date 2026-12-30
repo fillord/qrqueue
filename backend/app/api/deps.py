@@ -15,6 +15,7 @@ from app.models.organization import Organization
 from app.models.user import User
 from app.redis import get_redis
 from app.security import decode_access_token
+from app.services.errors import ServiceError
 
 CLIENT_COOKIE_NAME = "qc"
 CLIENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
@@ -111,6 +112,29 @@ async def current_organization_id(
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
         return organization_id
     return user.organization_id
+
+
+async def active_organization(db: AsyncSession, organization_id: uuid.UUID) -> Organization:
+    org = await db.get(Organization, organization_id)
+    if org is None or org.deleted_at is not None or not org.is_active:
+        raise ServiceError("organization_unavailable", 404)
+    return org
+
+
+async def active_hr_organization(db: AsyncSession, organization_id: uuid.UUID) -> Organization:
+    org = await active_organization(db, organization_id)
+    if not org.hr_enabled:
+        raise ServiceError("hr_disabled", 403, message="HR module is disabled for this organization")
+    return org
+
+
+async def current_hr_organization_id(
+    organization_id: uuid.UUID = Depends(current_organization_id),
+    db: AsyncSession = Depends(get_db),
+) -> uuid.UUID:
+    # Resolve role and tenant first. A superadmin's explicit scope is subject to the same flag.
+    await active_hr_organization(db, organization_id)
+    return organization_id
 
 
 async def current_client(

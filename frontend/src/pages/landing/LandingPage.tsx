@@ -4,7 +4,9 @@ import {
   Broadcast,
   ChartLineUp,
   GraduationCap,
-  Heartbeat,
+  Buildings,
+  BuildingOffice,
+  Wrench,
   IdentificationCard,
   QrCode,
   Scan as ScanIcon,
@@ -17,6 +19,8 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { getMyTickets } from '../../api/public'
 import { rememberTicketId } from '../../lib/ticketStorage'
+import QueueMark from '../../components/QueueMark'
+import './landing.css'
 import LandingRequestForm from './LandingRequestForm'
 
 const HOW_IT_WORKS_STEPS = [
@@ -27,10 +31,12 @@ const HOW_IT_WORKS_STEPS = [
 ] as const
 
 const SEGMENTS = [
-  { key: 'clinics', Icon: Heartbeat },
+  { key: 'service', Icon: Wrench },
   { key: 'gov', Icon: IdentificationCard },
   { key: 'banks', Icon: Bank },
   { key: 'universities', Icon: GraduationCap },
+  { key: 'clinics', Icon: Buildings },
+  { key: 'private', Icon: BuildingOffice },
 ] as const
 
 const BENEFITS = [
@@ -97,26 +103,16 @@ export default function LandingPage() {
           </div>
         </div>
         <div className="hero-visual" aria-label={t('landing.hero.visual.previewLabel')}>
-          <div className="hero-visual__orbit" aria-hidden="true" />
-          <div className="hero-visual__callout hero-visual__callout--screen">
-            <span>{t('landing.hero.visual.screen')}</span><strong>A-042 → 108</strong>
+          <div className="demo-board">
+            <div><QueueMark /> OmniBook <time>09:41</time></div>
+            <span>{t('landing.hero.visual.screen')}</span>
+            <strong>A-042 → <b>108</b></strong>
           </div>
-          <div className="hero-visual__phone">
-            <div className="hero-visual__phone-header"><span>{t('landing.hero.visual.organization')}</span><span>09:41</span></div>
-            <div className="hero-visual__phone-body">
-              <span className="hero-visual__phone-label">{t('landing.hero.visual.ticketLabel')}</span>
-              <strong className="hero-visual__phone-number">A-042</strong>
-              <span className="hero-visual__phone-status"><i aria-hidden="true" />{t('landing.hero.visual.status')}</span>
-              <dl>
-                <div><dt>{t('landing.hero.visual.queue')}</dt><dd>{t('landing.hero.visual.queueName')}</dd></div>
-                <div><dt>{t('landing.hero.visual.ahead')}</dt><dd>{t('landing.hero.visual.aheadValue')}</dd></div>
-                <div><dt>{t('landing.hero.visual.estimate')}</dt><dd>{t('landing.hero.visual.estimateValue')}</dd></div>
-              </dl>
-              <p>{t('landing.hero.visual.waitHint')}</p>
-            </div>
-          </div>
-          <div className="hero-visual__callout hero-visual__callout--room">
-            <span>{t('landing.hero.visual.room')}</span><strong>{t('landing.hero.visual.roomStatus')}</strong>
+          <div className="demo-ticket">
+            <div>{t('landing.hero.visual.status')}</div>
+            <strong>A-045</strong>
+            <span>{t('landing.hero.visual.queueName')}</span>
+            <footer>{t('landing.hero.visual.ahead')} · {t('landing.hero.visual.aheadValue')}</footer>
           </div>
         </div>
       </section>
@@ -140,18 +136,11 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="landing-section landing-segments">
+      <section id="segments" className="landing-section landing-segments">
         <h2 className="landing-section__title">{t('landing.segments.title')}</h2>
         <div className="landing-segments__grid">
-          {SEGMENTS.map(({ key, Icon }, index) => (
-            <div
-              className={
-                index % 2 === 1
-                  ? 'landing-segment-card landing-segment-card--tint'
-                  : 'landing-segment-card'
-              }
-              key={key}
-            >
+          {SEGMENTS.map(({ key, Icon }) => (
+            <div className="landing-segment-card" key={key}>
               <div className="landing-segment-card__icon">
                 <Icon size={24} weight="bold" />
               </div>

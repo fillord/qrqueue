@@ -21,7 +21,7 @@ COMBINATIONS = [list(items) for count in range(4) for items in itertools.combina
 
 @pytest.mark.parametrize("modules", COMBINATIONS)
 async def test_individual_module_read_write_matrix(client, db_session, make_user, make_organization, modules):
-    org = await make_organization()
+    org = await make_organization(hr_enabled=True)
     user, password = await make_user(email='module-matrix@example.com', role=UserRole.org_admin, organization_id=org.id)
     user.admin_modules = modules
     await db_session.commit()

@@ -145,6 +145,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
       <form className="admin-tv-screens__form" data-assistant-tour="create-screen" onSubmit={(e) => void handleSubmit(e)}>
         <input
           type="text"
+          aria-label={t('adminTv.columns.name')}
           placeholder={t('adminTv.namePlaceholder')}
           value={name}
           onChange={(e) => setName(e.target.value)}

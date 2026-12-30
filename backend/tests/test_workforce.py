@@ -20,7 +20,7 @@ from tests.utils import login
 
 
 async def setup_employee(client, db_session, make_user, make_organization):
-    org = await make_organization(name='Workforce', timezone='UTC')
+    org = await make_organization(hr_enabled=True, name='Workforce', timezone='UTC')
     admin, password = await make_user(email='workforce@example.com', role=UserRole.org_admin, organization_id=org.id)
     department = Department(organization_id=org.id, name='Clinic')
     db_session.add(department)
@@ -90,7 +90,7 @@ async def test_calendar_tenant_and_role_access(client, db_session, make_user, ma
         date_from='2026-10-01', date_to='2026-10-01', kind='sick', reason='Approved leave'))
     assert response.status_code == 200
     row = await db_session.scalar(select(EmployeeCalendarDay).where(EmployeeCalendarDay.employee_id == employee.id))
-    other = await make_organization(name='Other Workforce')
+    other = await make_organization(hr_enabled=True, name='Other Workforce')
     user, password = await make_user(email='other-workforce@example.com', role=UserRole.org_admin, organization_id=other.id)
     await login(client, user.email, password)
     assert (await client.post(f'/api/attendance/admin/calendar/{row.id}/reset', json={'reason': 'Other tenant'})).status_code == 404

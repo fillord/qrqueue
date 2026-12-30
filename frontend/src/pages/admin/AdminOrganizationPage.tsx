@@ -1,3 +1,6 @@
+import QueueMark from '../../components/QueueMark'
+import { useAuth } from '../../app/AuthContext'
+import { brandStyle } from '../../app/branding'
 import LoadError from '../../components/LoadError'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -10,6 +13,7 @@ const LANGUAGES: Organization['default_language'][] = ['kk', 'ru', 'en']
 
 export default function AdminOrganizationPage() {
   const { t } = useTranslation()
+  const { refreshUser } = useAuth()
   const [org, setOrg] = useState<Organization | null>(null)
   const [name, setName] = useState('')
   const [logoUrl, setLogoUrl] = useState('')
@@ -52,6 +56,7 @@ export default function AdminOrganizationPage() {
       })
       setOrg(updated)
       setSaved(true)
+      void refreshUser().catch(() => { /* The next session refresh will pick up saved branding. */ })
     } catch {
       setError(true)
     } finally {
@@ -72,60 +77,66 @@ export default function AdminOrganizationPage() {
       <h1>{t('admin.organization.title')}</h1>
 
       <form className="admin-organization__form" data-assistant-tour="organization-settings" onSubmit={(e) => void handleSubmit(e)}>
-        <label>
-          <span>{t('admin.organization.name')}</span>
-          <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
-        </label>
+        <section>
+          <label>
+            <span>{t('admin.organization.name')}</span>
+            <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+          </label>
 
-        <label>
-          <span>{t('admin.organization.logoUrl')}</span>
-          <input type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
-        </label>
+          <label>
+            <span>{t('admin.organization.defaultLanguage')}</span>
+            <select
+              value={defaultLanguage}
+              onChange={(e) => setDefaultLanguage(e.target.value as Organization['default_language'])}
+            >
+              {LANGUAGES.map((lang) => (
+                <option key={lang} value={lang}>
+                  {t(`language.${lang}`)}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <label>
-          <span>{t('admin.organization.brandColor')}</span>
-          <input
-            type="text"
-            value={brandColor}
-            onChange={(e) => setBrandColor(e.target.value)}
-            placeholder="#2563eb"
-          />
-        </label>
+          <label>
+            <span>{t('admin.organization.timezone')}</span>
+            <input type="text" value={timezoneValue} onChange={(e) => setTimezoneValue(e.target.value)} />
+          </label>
 
-        <label>
-          <span>{t('admin.organization.defaultLanguage')}</span>
-          <select
-            value={defaultLanguage}
-            onChange={(e) => setDefaultLanguage(e.target.value as Organization['default_language'])}
-          >
-            {LANGUAGES.map((lang) => (
-              <option key={lang} value={lang}>
-                {t(`language.${lang}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+          <label className="admin-organization__checkbox">
+            <input
+              type="checkbox"
+              checked={oneTicketPerOrg}
+              onChange={(e) => setOneTicketPerOrg(e.target.checked)}
+            />
+            <span>{t('admin.organization.oneTicketPerOrg')}</span>
+          </label>
+        </section>
+        <section>
+          <h2>{t('admin.organization.branding')}</h2>
+          <div className="ob-brand-preview" style={brandStyle({ brand_color: brandColor, logo_url: org.logo_url })}>
+            <QueueMark logo={org.logo_url} />{name}
+          </div>
+          <label>
+            <span>{t('admin.organization.logoUrl')}</span>
+            <input type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
+          </label>
 
-        <label>
-          <span>{t('admin.organization.timezone')}</span>
-          <input type="text" value={timezoneValue} onChange={(e) => setTimezoneValue(e.target.value)} />
-        </label>
-
-        <label className="admin-organization__checkbox">
-          <input
-            type="checkbox"
-            checked={oneTicketPerOrg}
-            onChange={(e) => setOneTicketPerOrg(e.target.checked)}
-          />
-          <span>{t('admin.organization.oneTicketPerOrg')}</span>
-        </label>
-
+          <label>
+            <span>{t('admin.organization.brandColor')}</span>
+            <input
+              type="text"
+              value={brandColor}
+              onChange={(e) => setBrandColor(e.target.value)}
+              placeholder="#008952"
+            />
+          </label>
+        </section>
         <div className="admin-organization__actions">
           <button type="submit" disabled={saving}>
             {t('admin.organization.save')}
           </button>
-          {saved && <span className="admin-organization__saved">{t('admin.organization.saved')}</span>}
-          {error && <span className="admin-organization__error">{t('admin.organization.error')}</span>}
+          {saved && <span role="status" className="admin-organization__saved">{t('admin.organization.saved')}</span>}
+          {error && <span role="alert" className="admin-organization__error">{t('admin.organization.error')}</span>}
         </div>
       </form>
     </div>

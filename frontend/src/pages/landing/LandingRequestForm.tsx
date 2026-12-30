@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { apiPost } from '../../api/client'
 
-type Status = 'idle' | 'submitting' | 'success' | 'error'
+type Status = 'idle' | 'submitting' | 'success' | 'error' | 'invalid'
 
 export default function LandingRequestForm() {
   const { t } = useTranslation()
@@ -17,7 +17,7 @@ export default function LandingRequestForm() {
     event.preventDefault()
 
     if (!name.trim() || contact.trim().length < 3) {
-      setStatus('error')
+      setStatus('invalid')
       return
     }
 
@@ -32,7 +32,7 @@ export default function LandingRequestForm() {
 
   if (status === 'success') {
     return (
-      <div className="landing-cta-form__success">
+      <div role="status" className="landing-cta-form__success">
         <CheckCircle size={32} weight="bold" />
         <p>{t('landing.cta.form.success')}</p>
       </div>
@@ -74,7 +74,7 @@ export default function LandingRequestForm() {
           maxLength={200}
         />
       </label>
-      {status === 'error' && <p className="landing-cta-form__error">{t('landing.cta.form.error')}</p>}
+      {(status === 'error' || status === 'invalid') && <p role="alert" className="landing-cta-form__error">{t('landing.cta.form.' + status)}</p>}
       <button type="submit" disabled={status === 'submitting'}>
         {status === 'submitting' ? t('landing.cta.form.submitting') : t('landing.cta.form.submit')}
       </button>

@@ -2,12 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import QRCode from 'qrcode'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import { ApiError } from '../../api/client'
 import type { TotpSetup } from '../../api/types'
 import { useAuth } from '../../app/AuthContext'
 import { roleHome } from '../../app/roleHome'
+
+import QueueMark from '../../components/QueueMark'
+import LanguageSwitcher from '../../components/LanguageSwitcher'
+import './login.css'
+
+function LoginHeader() {
+  return (
+    <header className="login-form__header">
+      <Link className="app-header__brand" to="/" aria-label="OmniBook">
+        <QueueMark />
+        <span className="app-header__brand-name">omni<span>book</span></span>
+      </Link>
+      <LanguageSwitcher />
+    </header>
+  )
+}
 
 const KNOWN_ERRORS = [
   'invalid_credentials',
@@ -74,6 +90,7 @@ export default function LoginPage() {
     try {
       const outcome = await login(email, password)
       if (outcome.kind === 'totp') {
+        setPassword('')
         setTotpStep({ setup: outcome.setup })
       } else {
         navigate(roleHome(outcome.user.role), { replace: true })
@@ -106,7 +123,8 @@ export default function LoginPage() {
   if (totpStep) {
     return (
       <div className="login-page">
-        <form className="login-form" onSubmit={(e) => void handleTotpSubmit(e)}>
+        <form className="login-form" aria-busy={submitting} onSubmit={(e) => void handleTotpSubmit(e)}>
+          <LoginHeader />
           <h1 className="login-form__title">{t(totpStep.setup ? 'login.totp.setupTitle' : 'login.totp.title')}</h1>
           {totpStep.setup && <TotpSetupBlock setup={totpStep.setup} />}
 
@@ -124,12 +142,12 @@ export default function LoginPage() {
             />
           </label>
 
-          {errorCode && <p className="login-form__error">{t(`login.errors.${errorCode}`)}</p>}
+          {errorCode && <p className="login-form__error" role="alert">{t(`login.errors.${errorCode}`)}</p>}
 
           <button type="submit" disabled={submitting || code.length !== 6}>
             {submitting ? t('login.submitting') : t('login.totp.submit')}
           </button>
-          <button type="button" className="login-form__link" onClick={() => { setTotpStep(null); setErrorCode(null) }}>
+          <button type="button" className="login-form__link" disabled={submitting} onClick={() => { setTotpStep(null); setCode(''); setErrorCode(null) }}>
             {t('login.totp.back')}
           </button>
         </form>
@@ -139,13 +157,15 @@ export default function LoginPage() {
 
   return (
     <div className="login-page">
-      <form className="login-form" onSubmit={(e) => void handleSubmit(e)}>
+      <form className="login-form" aria-busy={submitting} onSubmit={(e) => void handleSubmit(e)}>
+        <LoginHeader />
         <h1 className="login-form__title">{t('login.title')}</h1>
 
         <label className="login-form__field">
           <span>{t('login.email')}</span>
           <input
             type="email"
+            placeholder="name@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="username"
@@ -164,7 +184,7 @@ export default function LoginPage() {
           />
         </label>
 
-        {errorCode && <p className="login-form__error">{t(`login.errors.${errorCode}`)}</p>}
+        {errorCode && <p className="login-form__error" role="alert">{t(`login.errors.${errorCode}`)}</p>}
 
         <button type="submit" disabled={submitting}>
           {submitting ? t('login.submitting') : t('login.submit')}

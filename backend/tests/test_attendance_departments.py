@@ -17,7 +17,7 @@ BASE = '/api/attendance/admin/departments'
 
 
 async def setup_admin(client, make_user, make_organization):
-    org = await make_organization(name='Independent attendance')
+    org = await make_organization(hr_enabled=True, name='Independent attendance')
     user, password = await make_user(email='directory-admin@example.com', role=UserRole.org_admin, organization_id=org.id)
     await login(client, user.email, password)
     return org
@@ -86,7 +86,7 @@ async def test_directory_archive_restore_validation_and_audit(client, db_session
 async def test_department_tenant_isolation_and_report_filter(client, make_user, make_organization):
     await setup_admin(client, make_user, make_organization)
     item = (await client.post(BASE, json={'name': 'Private HR'})).json()
-    other_org = await make_organization(name='Other attendance')
+    other_org = await make_organization(hr_enabled=True, name='Other attendance')
     other, password = await make_user(email='other-directory@example.com', role=UserRole.org_admin, organization_id=other_org.id)
     await login(client, other.email, password)
     assert (await client.get(BASE)).json() == []
@@ -100,7 +100,7 @@ async def test_department_tenant_isolation_and_report_filter(client, make_user, 
 
 @pytest.mark.parametrize('role', [UserRole.operator, UserRole.registrar])
 async def test_non_admin_cannot_manage_attendance_directory(client, make_user, make_organization, role):
-    org = await make_organization()
+    org = await make_organization(hr_enabled=True)
     user, password = await make_user(email=f'directory-{role.value}@example.com', role=role, organization_id=org.id)
     await login(client, user.email, password)
     own_id = uuid.uuid4()

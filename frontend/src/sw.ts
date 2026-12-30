@@ -28,7 +28,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  const title = payload.title || 'Онлайн-очередь'
+  const title = payload.title || 'OmniBook Queue'
   const options = {
     body: payload.body || '',
     data: { ticketId: payload.ticket_id || null },

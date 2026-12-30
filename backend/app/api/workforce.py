@@ -9,8 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
-from app.api.attendance import _active_org, _employee
-from app.api.deps import current_admin, current_organization_id
+from app.api.attendance import _employee
+from app.api.deps import active_hr_organization, current_admin, current_hr_organization_id
 from app.clock import utcnow
 from app.db import get_db
 from app.models.attendance import Employee, EmployeeCalendarDay
@@ -57,16 +57,15 @@ class ResetDay(BaseModel):
 @router.get("/calendar")
 async def calendar(month: str, department_id: uuid.UUID | None = None,
                    db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
-                   organization_id: uuid.UUID = Depends(current_organization_id)):
-    org = await _active_org(db, organization_id)
+                   organization_id: uuid.UUID = Depends(current_hr_organization_id)):
+    org = await active_hr_organization(db, organization_id)
     return await build_report(db, org, *month_range(month), department_id, all_days=True)
 
 
 @router.post("/calendar")
 async def save_period(payload: CalendarPeriod, db: AsyncSession = Depends(get_db),
                       actor: User = Depends(current_admin),
-                      organization_id: uuid.UUID = Depends(current_organization_id)):
-    await _active_org(db, organization_id)
+                      organization_id: uuid.UUID = Depends(current_hr_organization_id)):
     employee = await _employee(db, organization_id, payload.employee_id)
     if not employee.is_active:
         raise ServiceError("employee_inactive", 409)
@@ -99,8 +98,7 @@ async def save_period(payload: CalendarPeriod, db: AsyncSession = Depends(get_db
 @router.post("/calendar/{day_id}/reset")
 async def reset_day(day_id: uuid.UUID, payload: ResetDay, db: AsyncSession = Depends(get_db),
                     actor: User = Depends(current_admin),
-                    organization_id: uuid.UUID = Depends(current_organization_id)):
-    await _active_org(db, organization_id)
+                    organization_id: uuid.UUID = Depends(current_hr_organization_id)):
     row = await db.get(EmployeeCalendarDay, day_id)
     if row is None or row.organization_id != organization_id:
         raise ServiceError("calendar_day_not_found", 404)
@@ -122,8 +120,8 @@ async def reset_day(day_id: uuid.UUID, payload: ResetDay, db: AsyncSession = Dep
 async def export_timesheet(month: str, language: Literal["ru", "kk", "en"] = "ru",
                            department_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db),
                            actor: User = Depends(current_admin),
-                           organization_id: uuid.UUID = Depends(current_organization_id)):
-    org = await _active_org(db, organization_id)
+                           organization_id: uuid.UUID = Depends(current_hr_organization_id)):
+    org = await active_hr_organization(db, organization_id)
     report = await build_report(db, org, *month_range(month), department_id, all_days=True)
     data = await run_in_threadpool(timesheet_workbook, report, month, language)
     await log_action(db, actor_type=AuditActorType.user, actor_id=actor.id,

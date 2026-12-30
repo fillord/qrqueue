@@ -43,7 +43,7 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
   }
 
   return <Modal title={t('crud.editOrganization')} onClose={onClose}>
-    <form className="modal-form" onSubmit={(event) => void submit(event)}>
+    <form className="modal-form ob-org-edit" onSubmit={(event) => void submit(event)}>
       <label className="modal__field"><span>{t('admin.saOrganizations.form.name')}</span>
         <input value={name} onChange={(event) => setName(event.target.value)} required /></label>
       <label className="modal__field"><span>{t('admin.saOrganizations.form.slug')}</span>
@@ -63,7 +63,7 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
       <label className="modal__field"><span>{t('admin.organization.logoUrl')}</span>
         <input value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} /></label>
       <label className="modal__field"><span>{t('admin.organization.brandColor')}</span>
-        <input value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#2563eb" /></label>
+        <input value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#008952" /></label>
       <label className="modal__field modal__field--checkbox"><input type="checkbox" checked={oneTicketPerOrg} onChange={(event) => setOneTicketPerOrg(event.target.checked)} />
         <span>{t('admin.organization.oneTicketPerOrg')}</span></label>
       <label className="modal__field modal__field--checkbox"><input type="checkbox" checked={largeVideoUploads} onChange={(event) => setLargeVideoUploads(event.target.checked)} />

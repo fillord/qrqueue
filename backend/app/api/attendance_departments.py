@@ -6,8 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.attendance import _active_org
-from app.api.deps import current_admin, current_organization_id
+from app.api.deps import current_admin, current_hr_organization_id
 from app.db import get_db
 from app.models.attendance import AttendanceDepartment, Employee
 from app.models.enums import AuditActorType
@@ -42,7 +41,6 @@ async def get_department(db: AsyncSession, org_id: uuid.UUID, department_id: uui
 
 
 async def lock_organization(db: AsyncSession, org_id: uuid.UUID):
-    await _active_org(db, org_id)
     # Also taken by employee assignment/import: archive cannot race an assignment.
     await db.execute(select(Organization.id).where(Organization.id == org_id).with_for_update())
 
@@ -62,8 +60,7 @@ async def audit(db, actor, org_id, item, action, payload):
 
 @router.get("")
 async def list_departments(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
-                           org_id: uuid.UUID = Depends(current_organization_id)):
-    await _active_org(db, org_id)
+                           org_id: uuid.UUID = Depends(current_hr_organization_id)):
     items = (await db.scalars(select(AttendanceDepartment)
         .where(AttendanceDepartment.organization_id == org_id).order_by(AttendanceDepartment.name))).all()
     return [view(item) for item in items]
@@ -71,7 +68,7 @@ async def list_departments(db: AsyncSession = Depends(get_db), actor: User = Dep
 
 @router.post("", status_code=201)
 async def create_department(payload: DepartmentCreate, db: AsyncSession = Depends(get_db),
-                            actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id)):
+                            actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_hr_organization_id)):
     await lock_organization(db, org_id)
     await check_name(db, org_id, payload.name)
     item = AttendanceDepartment(organization_id=org_id, name=payload.name, is_active=True)
@@ -84,7 +81,7 @@ async def create_department(payload: DepartmentCreate, db: AsyncSession = Depend
 
 @router.patch("/{department_id}")
 async def rename_department(department_id: uuid.UUID, payload: DepartmentCreate, db: AsyncSession = Depends(get_db),
-                            actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id)):
+                            actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_hr_organization_id)):
     await lock_organization(db, org_id)
     item = await get_department(db, org_id, department_id)
     await check_name(db, org_id, payload.name, item.id)
@@ -100,7 +97,7 @@ async def rename_department(department_id: uuid.UUID, payload: DepartmentCreate,
 
 @router.delete("/{department_id}", status_code=204)
 async def archive_department(department_id: uuid.UUID, db: AsyncSession = Depends(get_db),
-                             actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id)):
+                             actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_hr_organization_id)):
     await lock_organization(db, org_id)
     item = await get_department(db, org_id, department_id)
     if await db.scalar(select(Employee.id).where(Employee.organization_id == org_id,
@@ -113,7 +110,7 @@ async def archive_department(department_id: uuid.UUID, db: AsyncSession = Depend
 
 @router.post("/{department_id}/restore")
 async def restore_department(department_id: uuid.UUID, db: AsyncSession = Depends(get_db),
-                             actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_organization_id)):
+                             actor: User = Depends(current_admin), org_id: uuid.UUID = Depends(current_hr_organization_id)):
     await lock_organization(db, org_id)
     item = await get_department(db, org_id, department_id)
     item.is_active = True

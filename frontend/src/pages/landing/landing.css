@@ -1,0 +1,54 @@
+.ob-public .app-header--landing { padding-inline: max(5%, (100% - 1180px)/2); gap: 12px; }
+.ob-public .app-header__staff-link { background: var(--ob-text); border: none; color: white; padding: 11px 16px; }
+.landing { width: min(90%,1180px); margin: auto; }
+.landing :is(h1,h2,h3,p) { margin: 0; }
+.landing p { color: var(--ob-secondary); line-height: 1.55; text-wrap: pretty; }
+.landing-hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 5%; align-items: center; padding: clamp(44px,6vw,86px) 0; }
+.landing .landing-hero__eyebrow { font-size: 15px; font-weight: 680; color: var(--ob-accent); margin-bottom: 14px; }
+.landing-hero h1 { font-size: clamp(39px,4.6vw,62px); line-height: 1.04; letter-spacing: -.055em; text-wrap: balance; }
+.landing-hero .landing-hero__subtitle { margin: 22px 0 28px; max-width: 52ch; font-size: clamp(16px,1.35vw,19px); }
+.landing-hero__actions { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.landing-hero__cta--secondary, .landing-footer a { font-weight: 600; font-size: 14px; color: inherit; text-underline-offset: 4px; }
+.hero-visual { position: relative; container-type: inline-size; aspect-ratio: 1.28; min-width: 0; }
+.demo-board { margin-left: 7%; padding: 6% 7% 18%; border-radius: 20px; background: var(--ob-tv-dark); color: white; font-size: 3.2cqw; }
+.demo-board div { display: flex; align-items: center; font-weight: 650; gap: 6px; margin-bottom: 8%; }
+.demo-board svg { font-size: 4.5cqw; color: var(--ob-accent-dark); }
+.demo-board time { margin-left: auto; }
+.demo-board span { color: var(--ob-perf); }
+.demo-board strong { display: block; font-size: 12cqw; letter-spacing: -.045em; line-height: 1.15; }
+.demo-board b { color: var(--ob-accent-dark); }
+.demo-ticket { position: absolute; left: 0; bottom: 0; width: 57%; background: white; padding: 4% 5% 3%; border-radius: 16px; font-size: 3cqw; box-shadow: 0 8px 24px #09090b0d; }
+.demo-ticket div { font-weight: 600; }
+.demo-ticket div::before { content: ''; display: inline-block; width: 1.5cqw; height: 1.5cqw; background: var(--ob-accent); border-radius: 50%; margin-right: 1.5cqw; }
+.demo-ticket strong { display: block; font-size: 8.5cqw; letter-spacing: -.04em; }
+.demo-ticket span { color: var(--ob-secondary); }
+.demo-ticket footer { border-top: 2px dashed var(--ob-perf); padding-top: 5%; margin-top: 6%; font-weight: 600; }
+.landing-section { margin-bottom: clamp(44px,6vw,80px); scroll-margin-top: 28px; }
+.landing h2 { font-size: clamp(28px,3vw,40px); letter-spacing: -.045em; margin-bottom: 22px; line-height: 1.12; }
+.landing h3 { font-size: 19px; letter-spacing: -.025em; margin-bottom: 8px; }
+.landing-how__grid, .landing-segments__grid, .landing-benefits__list { display: grid; gap: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.landing-how__grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.landing-section :is(.landing-how__step,.landing-segment-card,.landing-benefit-row), .landing-cta {
+  background: var(--ob-surface); border-radius: var(--ob-radius); padding: 24px;
+}
+.landing-section svg { color: var(--ob-accent); margin-bottom: 20px; }
+.landing-section p { font-size: 15px; }
+.landing-cta { display: grid; grid-template-columns: 1fr 1fr; gap: 8%; padding: clamp(24px,5vw,64px); }
+.landing-cta-form { display: grid; gap: 18px; }
+.landing-cta-form__success { color: var(--ob-accent); }
+.landing-footer { display: flex; gap: 12px; flex-wrap: wrap; justify-content: space-between; padding: 32px 0; color: var(--ob-secondary); font-size: 14px; }
+@media(max-width: 940px) {
+  .landing-hero { grid-template-columns: 1fr; gap: 36px; }
+  .hero-visual { width: min(100%,480px); justify-self: center; }
+  .landing-how__grid,.landing-segments__grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media(max-width: 740px) {
+  .landing-cta,.landing-benefits__list { grid-template-columns: 1fr; gap: 20px; }
+  .landing-hero__actions { flex-direction: column; align-items: stretch; text-align: center; }
+  .landing-hero h1 { font-size: clamp(31px,9.2vw,44px); }
+}
+@media(max-width: 540px) {
+  .landing-how__grid,.landing-segments__grid { grid-template-columns: 1fr; }
+  .ob-public .app-header__staff-link { padding: 9px; }
+  .ob-public .app-header .language-switcher { justify-content: center; }
+}

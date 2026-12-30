@@ -1,0 +1,22 @@
+.login-page { flex: 1; display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
+.login-form {
+  display: grid; gap: 20px; width: min(100%, 436px); padding: clamp(22px, 6vw, 36px);
+  background: var(--ob-surface); border-radius: var(--ob-radius);
+}
+.login-form__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.login-form__header .ob-mark { color: var(--ob-accent); font-size: 26px; }
+.login-form__header .language-switcher button { font-size: 12px; padding: 7px 8px; font-weight: 600; }
+.login-form__title { font-size: clamp(24px, 5vw, 29px); line-height: 1.16; letter-spacing: -.045em; margin: 0 0 6px; }
+.login-form button[type=submit] { margin-top: 6px; }
+.login-form__link { background: transparent; border: none; color: var(--ob-secondary); font: 550 14px var(--ob-font); }
+.login-form__totp-setup { display: grid; gap: 12px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--ob-secondary); }
+.login-form__totp-setup p { margin: 0; }
+.login-form__totp-qr { justify-self: center; max-width: 100%; }
+.login-form__totp-secret code { display: block; margin-top: 6px; font-size: 16px; color: var(--ob-text); overflow-wrap: anywhere; }
+.ob-public .login-form .login-form__field input[autocomplete=one-time-code] {
+  text-align: center; font-size: 26px; font-weight: 650; letter-spacing: .38em; padding-left: calc(13px + .38em);
+}
+@media (max-width: 600px) {
+  .ob-public .login-form .login-form__field input { font-size: 16px; }
+  .login-form__header .language-switcher button { padding-inline: 6px; }
+}

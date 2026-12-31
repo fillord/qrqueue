@@ -183,3 +183,17 @@ async def test_concurrent_issue_has_durable_idempotency_and_unique_numbers(scena
             await db.execute(delete(QueueKioskIssue).where(QueueKioskIssue.kiosk_id == kiosk_id))
             await db.execute(delete(QueueKiosk).where(QueueKiosk.id == kiosk_id))
             await db.commit()
+
+
+async def test_receipt_claim_is_private_and_bound_to_first_browser(client, db_session, make_user, make_organization):
+    _, queue, _, _, _, headers = await setup(client, db_session, make_user, make_organization, printing=True)
+    receipt = (await client.post(f'{PUBLIC}/tickets', headers=headers,
+        json={'queue_id': str(queue.id), 'request_id': str(uuid.uuid4())})).json()
+    url = f"/api/public/tickets/{receipt['ticket_id']}"
+    assert (await client.get(url)).status_code == 404
+    assert (await client.post(url+'/claim', json={'claim_id': str(uuid.uuid4())})).status_code == 404
+    proof = {'claim_id': receipt['claim_id']}
+    assert (await client.post(url+'/claim', json=proof)).status_code == 200
+    assert (await client.get(url)).status_code == 200
+    client.cookies.clear()
+    assert (await client.post(url+'/claim', json=proof)).status_code == 404

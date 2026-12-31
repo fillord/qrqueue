@@ -50,6 +50,12 @@ class Ticket(UUIDPkMixin, Base):
         UUID(as_uuid=True), ForeignKey("users.id"), nullable=True
     )
     call_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    priority: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    transferred_from_queue_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("queues.id", ondelete="SET NULL")
+    )
+    transferred_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    transfer_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     transferred_from: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("tickets.id"), nullable=True
     )

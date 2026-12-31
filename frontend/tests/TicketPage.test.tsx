@@ -132,3 +132,11 @@ it('keeps the last assigned room on a completed ticket when the cabinet is relea
   expect(document.querySelector('.bp-ticket .rating-form')).toBeNull()
   expect(document.querySelector('.bp-ticket + .bp-card .rating-form')).toBeTruthy()
 })
+
+it('shows the transfer notice in the stub with the same number', () => {
+  vi.mocked(useTicket).mockReturnValue({ ticket: { ...ticket, transfer_count: 1, queue_name: 'Касса' },
+    loading: false, notFound: false, error: null })
+  mount()
+  expect(screen.getByText('Вы переведены в очередь: Касса').closest('.bp-stub')).toBeTruthy()
+  expect(screen.getByText('T-024')).toBeTruthy()
+})

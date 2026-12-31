@@ -3,13 +3,18 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import i18n from '../src/app/i18n'
-import { markNoShow, startServing, callNext, finishServing } from '../src/api/operator'
+import { transferTicket, markNoShow, startServing, callNext, finishServing } from '../src/api/operator'
 import { useOperatorQueue } from '../src/hooks/useOperatorQueue'
 import OperatorQueuePage from '../src/pages/operator/OperatorQueuePage'
 
 vi.mock('../src/hooks/useOperatorQueue', () => ({ useOperatorQueue: vi.fn() }))
 vi.mock('../src/api/operator', () => ({
-  getOperatorQueues: async () => [],
+  transferTicket: vi.fn(),
+  getOperatorQueues: async () => [
+    { id: 'q', name: 'Исходная', status: 'open' },
+    { id: 'paused', name: 'Пауза', status: 'paused' },
+    { id: 'q2', name: 'Касса', status: 'open', waiting_count: 4 },
+  ],
   markNoShow: vi.fn(),
   startServing: vi.fn(),
   callNext: vi.fn(),
@@ -85,4 +90,16 @@ it('preserves Space, Enter and F for the matching states', async () => {
   view.rerender(operator('1', 'serving'))
   fireEvent.keyDown(window, { key: 'F' })
   expect(finishServing).toHaveBeenCalledWith('1')
+})
+
+it.each(['called', 'serving'] as const)('transfers a %s ticket with the selected placement', async status => {
+  render(operator('1', status))
+  fireEvent.click(screen.getByRole('button', { name: 'Перевести' }))
+  expect(await screen.findByText('Ожидают: 4')).toBeTruthy()
+  expect(screen.getAllByRole('radio')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('radio'))
+  expect(screen.getByText('В начало очереди').getAttribute('aria-pressed')).toBe('true')
+  if (status === 'serving') fireEvent.click(screen.getByText('В конец очереди'))
+  fireEvent.click(screen.getByRole('button', { name: 'Перевести талон' }))
+  expect(transferTicket).toHaveBeenCalledWith('1', 'q2', status === 'called' ? 'front' : 'end')
 })

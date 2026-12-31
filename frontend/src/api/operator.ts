@@ -41,8 +41,8 @@ export function finishServing(ticketId: string): Promise<TicketSummary> {
   return apiPost<TicketSummary>(`/api/operator/tickets/${ticketId}/finish`)
 }
 
-export function transferTicket(ticketId: string, queueId: string): Promise<TicketSummary> {
-  return apiPost<TicketSummary>(`/api/operator/tickets/${ticketId}/transfer`, { queue_id: queueId })
+export function transferTicket(ticketId: string, queueId: string, placement: 'front' | 'end'): Promise<TicketSummary> {
+  return apiPost<TicketSummary>(`/api/operator/tickets/${ticketId}/transfer`, { target_queue_id: queueId, placement })
 }
 
 export function pauseCabinet(reason?: string): Promise<Cabinet> {

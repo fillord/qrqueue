@@ -175,7 +175,7 @@ async def test_failed_transfer_preserves_original_and_publishes_nothing(scenario
     async with async_session_factory() as db:
         await db.execute(update(Cabinet).where(Cabinet.id == scenario['cabinets'][0]).values(status=CabinetStatus.busy, current_ticket_id=ticket_id))
         await db.commit()
-    monkeypatch.setattr(tickets, 'create_ticket', AsyncMock(side_effect=RuntimeError('simulated insert failure')))
+    monkeypatch.setattr(tickets, 'log_action', AsyncMock(side_effect=RuntimeError('simulated insert failure')))
     redis = AsyncMock()
     async with async_session_factory() as db:
         ticket = await db.get(Ticket, ticket_id)
@@ -192,7 +192,7 @@ async def test_failed_transfer_preserves_original_and_publishes_nothing(scenario
 
 
 async def test_transfer_checks_destination_limit_and_rolls_back(scenario):
-    ticket_id = await seed_ticket(scenario)
+    ticket_id = await seed_ticket(scenario, status=TicketStatus.called)
     async with async_session_factory() as db:
         target = await db.get(Queue, scenario['queues'][1])
         target.daily_ticket_limit = 1
@@ -201,31 +201,34 @@ async def test_transfer_checks_destination_limit_and_rolls_back(scenario):
         with pytest.raises(ServiceError, match='daily_limit_reached'):
             await tickets.transfer(db, AsyncMock(), ticket=await db.get(Ticket, ticket_id), target_queue=target, organization=await db.get(Organization, scenario['org']), operator=await db.get(User, scenario['operator']))
         await db.commit()
-        assert (await db.get(Ticket, ticket_id)).status == TicketStatus.waiting
+        assert (await db.get(Ticket, ticket_id)).status == TicketStatus.called
 
 
-async def test_successful_transfer_is_visible_before_events_and_exposes_next_ticket(scenario):
-    ticket_id = await seed_ticket(scenario, client_index=0)
+async def test_successful_transfer_is_visible_before_events_and_resets_notifications(scenario):
+    ticket_id = await seed_ticket(scenario, client_index=0, status=TicketStatus.serving)
     snapshots = []
     async def on_publish(*_):
         async with async_session_factory() as observer:
             old = await observer.get(Ticket, ticket_id)
-            new = (await observer.scalars(select(Ticket).where(Ticket.transferred_from == ticket_id))).one()
-            snapshots.append((old.status, new.status))
+            snapshots.append((old.status, old.queue_id))
     redis = AsyncMock()
     redis.publish.side_effect = on_publish
     async with async_session_factory() as db:
         old = await db.get(Ticket, ticket_id)
         new = await tickets.transfer(db, redis, ticket=old, target_queue=await db.get(Queue, scenario['queues'][1]), organization=await db.get(Organization, scenario['org']), operator=await db.get(User, scenario['operator']))
         detail = await tickets.build_ticket_detail(db, old)
-        assert detail['next_ticket_id'] == new.id
-    assert snapshots == [(TicketStatus.transferred, TicketStatus.waiting)] * 2
+        assert new.id == ticket_id and detail['next_ticket_id'] is None
+        assert detail['transferred_from_queue_name'] == 'Queue 0'
+        assert detail['transfer_count'] == 1
+    redis.delete.assert_awaited_once_with(f'notif:approaching:{ticket_id}')
+    assert snapshots == [(TicketStatus.waiting, scenario['queues'][1])] * 2
+    assert [c.args[0] for c in redis.publish.await_args_list] == [f'queue:{q}' for q in scenario['queues']]
 
 
 async def test_position_uses_return_priority_and_deterministic_ties(scenario):
     now = utcnow()
     fresh = await seed_ticket(scenario, number=1, created_at=now - timedelta(hours=2))
-    returned = await seed_ticket(scenario, number=2, created_at=now, called_at=now - timedelta(minutes=5))
+    returned = await seed_ticket(scenario, number=2, priority=1, created_at=now, called_at=now - timedelta(minutes=5))
     same_time = await seed_ticket(scenario, number=3, created_at=now - timedelta(hours=2))
     expected = [returned, fresh, same_time]
     async with async_session_factory() as db:
@@ -257,13 +260,13 @@ async def test_created_ticket_is_committed_before_event(scenario):
 
 
 async def test_transfer_rejects_existing_destination_ticket_without_losing_source(scenario):
-    source_id = await seed_ticket(scenario, client_index=0)
+    source_id = await seed_ticket(scenario, client_index=0, status=TicketStatus.called)
     await seed_ticket(scenario, queue_index=1, client_index=0)
     async with async_session_factory() as db:
         with pytest.raises(ServiceError, match='already_in_queue'):
             await tickets.transfer(db, AsyncMock(), ticket=await db.get(Ticket, source_id), target_queue=await db.get(Queue, scenario['queues'][1]), organization=await db.get(Organization, scenario['org']), operator=await db.get(User, scenario['operator']))
         await db.commit()
-        assert (await db.get(Ticket, source_id)).status == TicketStatus.waiting
+        assert (await db.get(Ticket, source_id)).status == TicketStatus.called
 
 
 async def test_return_rejects_duplicate_active_ticket(scenario):
@@ -318,3 +321,60 @@ async def test_parallel_call_next_and_pause_never_both_succeed(scenario):
         else:
             assert cabinet.status == CabinetStatus.paused and cabinet.current_ticket_id is None
             assert ticket.status == TicketStatus.waiting
+
+
+@pytest.mark.parametrize("placement", ["front", "end"])
+async def test_transfer_fifo_and_call_next(scenario, placement):
+    first = await seed_ticket(scenario, number=11, status=TicketStatus.serving, serving_started_at=utcnow())
+    second = await seed_ticket(scenario, number=12, status=TicketStatus.called)
+    regular = await seed_ticket(scenario, queue_index=1)
+    async with async_session_factory() as db:
+        org = await db.get(Organization, scenario['org'])
+        target = await db.get(Queue, scenario['queues'][1])
+        op = await db.get(User, scenario['operator'])
+        desk = await db.get(Cabinet, scenario['cabinets'][1])
+        desk.queue_id = target.id
+        for tid in (first, second):
+            ticket = await db.get(Ticket, tid)
+            before = ticket.number, ticket.display_number
+            await tickets.transfer(db, AsyncMock(), ticket=ticket, target_queue=target,
+                                   organization=org, operator=op, placement=placement)
+            assert (ticket.number, ticket.display_number) == before and not ticket.serving_started_at
+        expected = [first, second, regular] if placement == 'front' else [regular, first, second]
+        for i, tid in enumerate(expected, 1):
+            assert await tickets.get_position(db, await db.get(Ticket, tid)) == i
+        called = await tickets.call_next(db, AsyncMock(), cabinet=desk, queue=target, operator=op)
+        assert called.id == expected[0]
+
+
+async def test_archived_transfer_rejected(scenario):
+    tid = await seed_ticket(scenario, status=TicketStatus.called)
+    async with async_session_factory() as db:
+        target = await db.get(Queue, scenario['queues'][1])
+        target.deleted_at = utcnow()
+        await db.commit()
+        with pytest.raises(ServiceError, match="target_queue_unavailable"):
+            await tickets.transfer(db, AsyncMock(), ticket=await db.get(Ticket, tid), target_queue=target,
+                organization=await db.get(Organization, scenario['org']), operator=await db.get(User, scenario['operator']))
+
+
+async def test_parallel_transfers_only_move_once(scenario):
+    tid = await seed_ticket(scenario, status=TicketStatus.called)
+    barrier = asyncio.Barrier(2)
+    redis = AsyncMock()
+
+    async def move():
+        async with async_session_factory() as db:
+            ticket = await db.get(Ticket, tid)
+            await barrier.wait()
+            try:
+                await tickets.transfer(db, redis, ticket=ticket,
+                    target_queue=await db.get(Queue, scenario['queues'][1]),
+                    organization=await db.get(Organization, scenario['org']),
+                    operator=await db.get(User, scenario['operator']))
+                return ticket.transfer_count
+            except ServiceError as error:
+                return error.status_code
+
+    assert sorted(await asyncio.gather(move(), move())) == [1, 409]
+    redis.delete.assert_awaited_once_with(f'notif:approaching:{tid}')

@@ -113,10 +113,10 @@ async def deliver(redis, queue_id, kind, ticket_id=None):
         logger.exception("Visitor notification failed: %s", kind)
 
 
-def schedule(redis: Redis, ticket: Ticket, kind: str | None = None):
+def schedule(redis: Redis, ticket: Ticket, kind: str | None = None, *, queue_id=None):
     if not (push_available() or telegram.enabled()):
         return
     for event in (["approaching", kind] if kind else ["approaching"]):
-        task = asyncio.create_task(deliver(redis, ticket.queue_id, event, ticket.id))
+        task = asyncio.create_task(deliver(redis, queue_id or ticket.queue_id, event, ticket.id))
         _pending.add(task)
         task.add_done_callback(_pending.discard)

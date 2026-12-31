@@ -174,6 +174,10 @@ async def test_ticket_ws_sends_snapshot_and_updates_on_call(ws_manager_running):
         ticket = await _make_ticket(db, org, queue, client=client_row)
         cabinet_id, ticket_id, client_id = cabinet.id, ticket.id, client_row.id
         cabinet_label = cabinet.label
+        destination = await _make_queue(db, org, name="Next", ticket_prefix="B")
+        desk = await _make_cabinet(db, org, destination, label=f"Second {run_id}")
+        await _assign_operator(db, desk, operator)
+        target_id, desk_id = destination.id, desk.id
 
     async with ws_client() as client:
         client.cookies.set("qc", str(client_id))
@@ -195,6 +199,19 @@ async def test_ticket_ws_sends_snapshot_and_updates_on_call(ws_manager_running):
             update = await asyncio.wait_for(ws.receive_json(), timeout=RECEIVE_TIMEOUT)
             assert update["status"] == "called"
             assert update["cabinet"]["label"] == cabinet_label
+            moved = await client.post(f"/api/operator/tickets/{ticket_id}/transfer",
+                                      json={"target_queue_id": str(target_id)})
+            assert moved.status_code == 201, moved.text
+            update = await asyncio.wait_for(ws.receive_json(), timeout=RECEIVE_TIMEOUT)
+            assert update["status"] == "waiting" and update["queue_name"] == "Next"
+            assert update["transfer_count"] == 1 and update["id"] == str(ticket_id)
+            await client.post(f"/api/operator/cabinets/{desk_id}/select")
+            assert (await client.post("/api/operator/call-next")).status_code == 200
+            for _ in range(4):
+                update = await asyncio.wait_for(ws.receive_json(), timeout=RECEIVE_TIMEOUT)
+                if update["status"] == "called":
+                    break
+            assert update["cabinet"]["label"] == f"Second {run_id}"
 
 
 async def test_ticket_ws_rejects_wrong_owner_cookie(override_get_db, db_session, make_organization):

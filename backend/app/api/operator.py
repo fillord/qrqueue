@@ -2,13 +2,13 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import current_cabinet, current_operator
 from app.db import get_db
 from app.models.cabinet import Cabinet, CabinetOperator
-from app.models.enums import AuditActorType, QueueStatus
+from app.models.enums import AuditActorType, QueueStatus, TicketStatus
 from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.ticket import Ticket
@@ -18,6 +18,7 @@ from app.schemas.cabinet import CabinetOut
 from app.schemas.operator import OperatorQueueOut, PauseRequest, QueueSummaryOut, TransferRequest
 from app.schemas.public import TicketSummaryOut
 from app.services.cabinets import pause_cabinet, resume_cabinet, select_cabinet
+from app.services.errors import ServiceError
 from app.services.operator_queue import build_operator_queue_snapshot, require_queue
 from app.services.tickets import (
     call_next,
@@ -86,18 +87,21 @@ async def get_operator_queue_route(
 async def list_operator_queues_route(
     db: AsyncSession = Depends(get_db),
     operator: User = Depends(current_operator),
-) -> list[Queue]:
-    """Open/paused queues of the operator's organization — transfer targets."""
+) -> list[dict]:
+    counts = select(func.count(Ticket.id)).where(
+        Ticket.queue_id == Queue.id, Ticket.status == TicketStatus.waiting
+    ).scalar_subquery()
     result = await db.execute(
-        select(Queue)
+        select(Queue.id, Queue.name, Queue.status, counts.label("waiting_count"))
         .where(
             Queue.organization_id == operator.organization_id,
             Queue.status.in_([QueueStatus.open, QueueStatus.paused]),
+            Queue.deleted_at.is_(None),
             Queue.is_active.is_(True),
         )
         .order_by(Queue.name)
     )
-    return list(result.scalars().all())
+    return [dict(row) for row in result.mappings()]
 
 
 @router.post("/call-next", response_model=TicketSummaryOut)
@@ -198,21 +202,21 @@ async def transfer_route(
 ) -> Ticket:
     ticket = await _get_ticket_by_queue(db, ticket_id, cabinet)
 
-    target_queue = await db.get(Queue, payload.queue_id)
-    if target_queue is None or target_queue.organization_id != operator.organization_id or target_queue.deleted_at is not None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    target_queue = await db.get(Queue, payload.target_queue_id)
+    if target_queue is None or target_queue.organization_id != operator.organization_id:
+        raise ServiceError("target_queue_unavailable", 409)
 
     organization = await db.get(Organization, operator.organization_id)
-    new_ticket = await transfer(
+    return await transfer(
         db,
         redis,
+        placement=payload.placement,
+        cabinet_id=cabinet.id,
         ticket=ticket,
         target_queue=target_queue,
         organization=organization,
         operator=operator,
     )
-    await db.commit()
-    return new_ticket
 
 
 @router.post("/cabinet/pause", response_model=CabinetOut)

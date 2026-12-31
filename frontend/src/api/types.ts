@@ -64,6 +64,7 @@ export type UserRole = 'superadmin' | 'org_admin' | 'operator' | 'registrar'
 export type AdminModule = 'attendance' | 'tv' | 'queues'
 
 export interface TicketSummary {
+  transfer_count?: number
   id: string
   queue_id: string
   display_number: string
@@ -91,6 +92,7 @@ export interface ServiceOption {
 }
 
 export interface TicketDetail extends TicketSummary, Branding {
+  transferred_from_queue_name?: string | null
   push_available?: boolean
   telegram_bot_username?: string | null
   started_at?: string | null
@@ -172,6 +174,7 @@ export interface OperatorQueue extends Branding {
 }
 
 export interface QueueSummary {
+  waiting_count?: number
   id: string
   name: string
   status: QueueStatus

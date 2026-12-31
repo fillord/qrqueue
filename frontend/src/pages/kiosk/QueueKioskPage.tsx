@@ -1,3 +1,4 @@
+import ThermalReceipt from './ThermalReceipt'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '../../api/client'
@@ -64,6 +65,17 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   const [online, setOnline] = useState(false)
   const [checked, setChecked] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [printerOpen, setPrinterOpen] = useState(false)
+  const [width, setWidth] = useState<58 | 80 | null>(() => {
+    try {
+      const value = Number(localStorage.getItem('queue.kiosk.width'))
+      return value === 58 || value === 80 ? value : null
+    } catch { return null }
+  })
+  const [automatic, setAutomatic] = useState(() => {
+    try { return localStorage.getItem('queue.kiosk.auto') === 'true' } catch { return false }
+  })
+  const paper = width ?? station?.paper_width ?? 80
   const [printing, setPrinting] = useState(false)
   const [printReady, setPrintReady] = useState(false)
   const [printAttempted, setPrintAttempted] = useState(false)
@@ -120,9 +132,9 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   function reset() {
     if (!station || locked.current || printing) return
     try { sessionStorage.removeItem(intentKey(station.id)) } catch { setError('storage'); return }
-    setChoice(undefined); setIntent(null); setReceipt(null); setError(''); setStage('welcome'); setPrintAttempted(false)
+    setPrinterOpen(false); setChoice(undefined); setIntent(null); setReceipt(null); setError(''); setStage('welcome'); setPrintAttempted(false)
   }
-  function choose() { setStage('choose'); setError(''); deadline.current = Date.now() + 60000 }
+  function choose() { setPrinterOpen(false); setStage('choose'); setError(''); deadline.current = Date.now() + 60000 }
   useEffect(() => {
     if (stage === 'choose') serviceButtons.current.find(button => button && !button.disabled)?.focus()
     if (stage === 'result') resultButton.current?.focus()
@@ -132,12 +144,12 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
       if (event.repeat && (event.code === 'Space' || event.key === 'Enter')) {
         event.preventDefault(); event.stopImmediatePropagation(); return
       }
-      if (event.repeat || busy || printing || !station) return
+      if (event.repeat || busy || printing || printerOpen || !station || event.target instanceof HTMLButtonElement) return
       if (stage === 'welcome' && event.code === 'Space') { event.preventDefault(); if (online) choose() }
     }
     window.addEventListener('keydown', keyboard, true)
     return () => window.removeEventListener('keydown', keyboard, true)
-  }, [stage, busy, printing, station, online])
+  }, [stage, busy, printing, station, online, printerOpen])
   useEffect(() => {
     if ((stage !== 'result' && stage !== 'choose') || printing) return
     const timer = window.setInterval(() => {
@@ -153,8 +165,14 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
     locked.current = true; setBusy(true); setError(''); setIntent(pending); setStage('pending')
     try { sessionStorage.setItem(intentKey(station.id), JSON.stringify(pending)) }
     catch { setError('storage'); setBusy(false); locked.current = false; return }
-    try { rememberResult(await queueKioskApi.issue(token, pending), pending, station.id) }
-    catch (cause) {
+    try {
+      const value = await queueKioskApi.issue(token, pending)
+      rememberResult(value, pending, station.id)
+      if (automatic && station.printing_enabled && value.printing_enabled) {
+        locked.current = false
+        await print(value)
+      }
+    } catch (cause) {
       if (cause instanceof ApiError && cause.status === 401) onUnpair()
       else if (cause instanceof ApiError && [403, 404, 422, 429].includes(cause.status)) {
         sessionStorage.removeItem(intentKey(station.id)); setIntent(null); setStage('choose')
@@ -183,11 +201,11 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
     return () => { cancelAnimationFrame(frame); window.removeEventListener('afterprint', after) }
   }, [printReady])
 
-  async function print() {
-    if (!receipt || locked.current) return
+  async function print(target = receipt) {
+    if (!target || locked.current) return
     locked.current = true; setPrinting(true); setError('')
     try {
-      const value = await queueKioskApi.print(token, receipt.request_id)
+      const value = await queueKioskApi.print(token, target.request_id)
       setReceipt(value); setPrintReady(true)
     } catch (cause) {
       finishPrinting()
@@ -200,16 +218,32 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   }
   const translatedError = error === 'errors.subscription_expired' ? t('billing.subscription_expired') : error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
   const canPrint = Boolean(receipt?.printing_enabled && station?.printing_enabled)
-  const pageStyle = `@page { size: ${receipt?.paper_width || 80}mm ${receipt?.paper_width === 58 ? 190 : 150}mm; margin: 3mm; }`
   return <main className="queue-kiosk" lang={language} style={brandStyle(station)}>
-    {receipt && canPrint && <style>{pageStyle}</style>}
     <div className="queue-kiosk__screen">
       <header className="queue-kiosk__header">
         <QueueMark logo={station?.logo_url} />
         <strong>{station?.organization_name || 'OmniBook'}</strong>
         <span>{station?.name}</span>
         <LanguageSwitcher language={language} onChange={setChoice}/>
+        {station?.printing_enabled && <button className="printer-toggle" aria-label={t('queueKiosk.printer')}
+          disabled={printing || busy} aria-expanded={printerOpen} onClick={() => setPrinterOpen(!printerOpen)}>⚙︎</button>}
       </header>
+      {printerOpen && station?.printing_enabled && <section className="printer-settings">
+        <label>{t('queueKiosk.paper')}
+          <select value={paper} onChange={event => {
+            const next = Number(event.target.value) === 58 ? 58 : 80
+            try { localStorage.setItem('queue.kiosk.width', String(next)); setWidth(next) }
+            catch { setError('storage') }
+          }}>
+            {[80, 58].map(mm => <option key={mm} value={mm}>{mm} {t('queueKiosk.mm')}</option>)}
+          </select>
+        </label>
+        <label><input type="checkbox" checked={automatic} onChange={event => {
+          const next = event.target.checked
+          try { localStorage.setItem('queue.kiosk.auto', String(next)); setAutomatic(next) }
+          catch { setError('storage') }
+        }} />{t('queueKiosk.autoPrint')}</label>
+      </section>}
       {checked && !online && <p role="alert" className="queue-kiosk__error">{t('queueKiosk.error')} <button disabled={busy} onClick={() => void load()}>{t('queueKiosk.retry')}</button></p>}
       {translatedError && <p role="alert" className="queue-kiosk__error">{translatedError}</p>}
       {!checked && <p role="status">{t('queueKiosk.loading')}</p>}
@@ -249,10 +283,6 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
         {printing ? <button className="queue-kiosk__secondary" disabled={!printReady} onClick={finishPrinting}>{t('queueKiosk.printReturn')}</button> : <p>{t('queueKiosk.resetIn', { count: seconds })}</p>}
       </section>}
     </div>
-    {receipt && canPrint && <article className="queue-kiosk-receipt" aria-hidden="true">
-      <h1>{receipt.organization_name}</h1><p>{receipt.queue_name}</p><hr />
-      <p>{t('queueKiosk.yourTicket')}</p><strong>{receipt.display_number}</strong><hr />
-      <p>{new Date(receipt.created_at).toLocaleString(receipt.language, { timeZone: receipt.timezone })}</p><p>{t('queueKiosk.wait')}</p>
-    </article>}
+    {receipt && canPrint && <ThermalReceipt receipt={receipt} width={paper} language={language} />}
   </main>
 }

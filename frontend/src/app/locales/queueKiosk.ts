@@ -1,5 +1,6 @@
 export const queueKiosk = {
   ru: {
+    printer: 'Настройки принтера', autoPrint: 'Автопечать после выдачи талона', track: 'Отслеживайте очередь с телефона', mm: 'мм',
     title: 'Стойки выдачи талонов', subtitle: 'Посетитель выбирает услугу и получает номер в общей очереди.',
     create: 'Добавить стойку', edit: 'Настроить', save: 'Сохранить', cancel: 'Отмена', name: 'Название стойки',
     queues: 'Доступные очереди', noQueues: 'Сначала создайте и включите очереди.', printing: 'Разрешить печать талонов',
@@ -20,6 +21,7 @@ export const queueKiosk = {
     errors: { queue_closed: 'Очередь закрыта', queue_paused: 'Выдача временно приостановлена', outside_schedule: 'Сейчас нерабочее время', daily_limit_reached: 'Талоны на сегодня закончились', kiosk_queue_not_found: 'Очередь больше не доступна на этой стойке', kiosk_pairing_invalid: 'Код неверный, использован или истёк. Получите новый у администратора.', rate_limited: 'Слишком много запросов. Повторите через минуту.', kiosk_printing_disabled: 'Печать отключена администратором. Запомните номер на экране.', kiosk_request_conflict: 'Не удалось восстановить выдачу. Обратитесь к администратору.' },
   },
   kk: {
+    printer: 'Принтер баптаулары', autoPrint: 'Талон берілгенде автоматты басып шығару', track: 'Кезекті телефоннан бақылаңыз', mm: 'мм',
     title: 'Талон беру терминалдары', subtitle: 'Келуші қызметті таңдап, жалпы кезектен нөмір алады.',
     create: 'Терминал қосу', edit: 'Баптау', save: 'Сақтау', cancel: 'Бас тарту', name: 'Терминал атауы',
     queues: 'Қолжетімді кезектер', noQueues: 'Алдымен кезектерді құрып, қосыңыз.', printing: 'Талон басып шығаруға рұқсат беру',
@@ -40,6 +42,7 @@ export const queueKiosk = {
     errors: { queue_closed: 'Кезек жабық', queue_paused: 'Талон беру уақытша тоқтатылды', outside_schedule: 'Қазір жұмыс уақыты емес', daily_limit_reached: 'Бүгінгі талондар аяқталды', kiosk_queue_not_found: 'Бұл кезек терминалда қолжетімсіз', kiosk_pairing_invalid: 'Код қате, қолданылған немесе мерзімі өткен. Әкімшіден жаңа код алыңыз.', rate_limited: 'Сұрау тым көп. Бір минуттан кейін қайталаңыз.', kiosk_printing_disabled: 'Әкімші басып шығаруды өшірді. Экрандағы нөмірді есте сақтаңыз.', kiosk_request_conflict: 'Талонды қалпына келтіру мүмкін болмады. Әкімшіге хабарласыңыз.' },
   },
   en: {
+    printer: 'Printer settings', autoPrint: 'Print automatically after issue', track: 'Track your queue on your phone', mm: 'mm',
     title: 'Ticket kiosks', subtitle: 'Visitors choose a service and receive a number in the shared queue.',
     create: 'Add kiosk', edit: 'Configure', save: 'Save', cancel: 'Cancel', name: 'Kiosk name',
     queues: 'Available queues', noQueues: 'Create and enable queues first.', printing: 'Allow ticket printing',

@@ -171,7 +171,11 @@ async def ws_ticket(
         detail = await build_ticket_detail(db, current)
         return TicketDetailOut.model_validate(detail).model_dump(mode="json")
 
-    await _pump(websocket, [queue_channel(queue_id)], build_message, db)
+    async def current_channels():
+        current = await db.get(Ticket, ticket_id)
+        return [queue_channel(current.queue_id)] if current else []
+
+    await _pump(websocket, [queue_channel(queue_id)], build_message, db, current_channels)
 
 
 @router.websocket("/ws/operator")

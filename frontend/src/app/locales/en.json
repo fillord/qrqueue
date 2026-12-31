@@ -1031,8 +1031,14 @@
     "transferModal": {
       "title": "Transfer ticket",
       "empty": "No queues available",
-      "confirm": "Transfer",
-      "cancel": "Cancel"
+      "confirm": "Transfer ticket",
+      "cancel": "Cancel",
+      "front": "Front of queue",
+      "end": "End of queue",
+      "badge": "Transferred",
+      "waiting": "Waiting: {{count}}",
+      "notice": "You were transferred to: {{name}}",
+      "error": "Unable to load queues"
     },
     "hotkeys": "Space — call · Enter — start · F — finish",
     "errors": {

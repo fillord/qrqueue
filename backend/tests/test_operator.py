@@ -1,10 +1,7 @@
-import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
-
 from app.models.cabinet import Cabinet, CabinetOperator
-from app.models.enums import QueueStatus, TicketSource, TicketStatus, UserRole
+from app.models.enums import CabinetStatus, QueueStatus, TicketSource, TicketStatus, UserRole
 from app.models.queue import Queue
 from app.models.ticket import Ticket
 from tests.utils import login
@@ -168,7 +165,7 @@ async def test_finish_ticket_from_other_queue_returns_404(
     assert resp.status_code == 404, resp.text
 
 
-async def test_transfer_old_transferred_new_waiting_with_source_and_link(
+async def test_transfer_reuses_called_ticket_and_releases_cabinet(
     client, db_session, make_user, make_organization
 ):
     org = await make_organization(name="Оператор Организация 5")
@@ -184,22 +181,27 @@ async def test_transfer_old_transferred_new_waiting_with_source_and_link(
     await login(client, "op5@example.com", password)
     await client.post(f"/api/operator/cabinets/{cabinet.id}/select")
 
-    resp = await client.post(
-        f"/api/operator/tickets/{ticket.id}/transfer", json={"queue_id": str(target_queue.id)}
-    )
+    url = f"/api/operator/tickets/{ticket.id}/transfer"
+    payload = {"target_queue_id": str(target_queue.id)}
+    assert (await client.post(url, json=payload)).status_code == 409
+    assert (await client.post("/api/operator/call-next")).status_code == 200
+    assert (await client.post(url, json={"target_queue_id": str(source_queue.id)})).status_code == 409
+    other_org = await make_organization(name="Other tenant")
+    other = await _make_queue(db_session, other_org)
+    assert (await client.post(url, json={"target_queue_id": str(other.id)})).status_code == 409
+    destinations = (await client.get("/api/operator/queues")).json()
+    assert {item["id"] for item in destinations} == {str(source_queue.id), str(target_queue.id)}
+    assert all(item["waiting_count"] == 0 for item in destinations)
+    resp = await client.post(url, json=payload)
     assert resp.status_code == 201, resp.text
-    new_ticket = resp.json()
-    assert new_ticket["queue_id"] == str(target_queue.id)
-    assert new_ticket["status"] == "waiting"
-    assert new_ticket["display_number"].startswith("B-")
-
-    await db_session.refresh(ticket)
-    assert ticket.status == TicketStatus.transferred
-
-    result = await db_session.execute(select(Ticket).where(Ticket.id == uuid.UUID(new_ticket["id"])))
-    created = result.scalar_one()
-    assert created.source == TicketSource.transfer
-    assert created.transferred_from == ticket.id
+    result = resp.json()
+    assert result["id"] == str(ticket.id)
+    assert result["display_number"] == "A-001"
+    assert result["queue_id"] == str(target_queue.id)
+    assert result["status"] == "waiting" and result["transfer_count"] == 1
+    await db_session.refresh(cabinet)
+    assert cabinet.current_ticket_id is None and cabinet.status == CabinetStatus.free
+    assert ticket.priority == 1 and ticket.cabinet_id is None and ticket.called_at is None
 
 
 async def test_pause_with_active_ticket_conflicts_and_cascades_queue_status(

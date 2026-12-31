@@ -1,7 +1,8 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import AliasChoices, BaseModel, Field
 
 from app.models.enums import CabinetStatus, QueueStatus
 from app.schemas.public import TicketSummaryOut
@@ -26,6 +27,7 @@ class OperatorQueueOut(BaseModel):
 
 
 class QueueSummaryOut(BaseModel):
+    waiting_count: int = 0
     id: uuid.UUID
     name: str
     status: QueueStatus
@@ -34,7 +36,8 @@ class QueueSummaryOut(BaseModel):
 
 
 class TransferRequest(BaseModel):
-    queue_id: uuid.UUID
+    target_queue_id: uuid.UUID = Field(validation_alias=AliasChoices("target_queue_id", "queue_id"))
+    placement: Literal["front", "end"] = "front"
 
 
 class PauseRequest(BaseModel):

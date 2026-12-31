@@ -362,6 +362,9 @@ export function BoardingPass({ demo = false, ticket, submitting, error, onConfir
                           </span>
                         )}
                       </div>
+                      {!!stub.transfer_count && (
+                        <p role="status" className="bp-transfer">{t('operator.transferModal.notice', { name: stub.queue_name })}</p>
+                      )}
                       <p>{t('ob.auto')}</p>
                       {status === 'waiting' && (ticket.push_available || ticket.telegram_bot_username) && (
                         <div className="bp-options">

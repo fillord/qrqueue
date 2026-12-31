@@ -62,6 +62,10 @@ export default function OperatorQueuePage() {
   const ticket = queue?.current_ticket
   const paused = queue?.cabinet_status === 'paused'
   const canStart = ticket?.status === 'called' || ticket?.status === 'confirmed'
+  const canTransfer = ticket?.status === 'called' || ticket?.status === 'serving'
+  useEffect(() => {
+    if (!canTransfer || ticket?.id !== transferTarget?.id || paused) setTransferTarget(null)
+  }, [ticket?.id, transferTarget?.id, canTransfer, paused])
   const confirming = canStart && noShowId === ticket.id
   useEffect(() => setNoShowId(null), [ticket?.id, canStart, queue?.cabinet_status])
   const calledSeconds = useElapsedSeconds(queue?.current_ticket?.called_at ?? null)
@@ -131,6 +135,7 @@ export default function OperatorQueuePage() {
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape' && transferTarget) setTransferTarget(null)
       if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || transferTarget || pauseModalOpen || confirming)
         return
       if (e.target instanceof HTMLElement && e.target.closest('select,summary,a,button:not(.op-primary)'))
@@ -237,7 +242,7 @@ export default function OperatorQueuePage() {
                   {primary.label}
                   {primary.key && <kbd aria-hidden="true">{primary.key}</kbd>}
                 </button>
-                {ticket && canStart && !paused && (
+                {ticket && canTransfer && !paused && (
                   <>
                     {ticket.status === 'called' && (
                       <button
@@ -278,6 +283,7 @@ export default function OperatorQueuePage() {
               {queue.waiting.map((item) => (
                 <li key={item.id}>
                   <strong>{item.display_number}</strong>
+                  {!!item.transfer_count && <small className="op-transfer-badge">{t('operator.transferModal.badge')}</small>}
                   <span>{t('operator.waiting.waitingFor', { minutes: minutesSince(item.created_at) })}</span>
                 </li>
               ))}
@@ -314,10 +320,10 @@ export default function OperatorQueuePage() {
         <TransferModal
           currentQueueId={queue.queue_id}
           onClose={() => setTransferTarget(null)}
-          onConfirm={(queueId) => {
+          onConfirm={(queueId, placement) => {
             const target = transferTarget
             setTransferTarget(null)
-            void runAction(() => transferTicket(target.id, queueId))
+            void runAction(() => transferTicket(target.id, queueId, placement))
           }}
         />
       )}

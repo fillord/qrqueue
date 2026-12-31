@@ -13,6 +13,7 @@ export interface KioskState extends Branding {
 }
 export interface KioskIntent { queue_id: string; request_id: string; completedUntil?: number }
 export interface KioskReceipt {
+  claim_id?: string
   request_id: string; ticket_id: string; queue_id: string; display_number: string; queue_name: string
   organization_name: string; created_at: string; timezone: string; ahead: number
   printing_enabled: boolean; paper_width: 58 | 80; language: 'ru' | 'kk' | 'en'

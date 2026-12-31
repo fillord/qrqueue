@@ -106,3 +106,17 @@
   .ob-work .registrar-page__row { flex-wrap: wrap; padding: 16px; }
   .ob-work .registrar-page__row-info { flex-basis: 100%; }
 }
+
+.op-transfer-badge { padding: 4px 8px; border-radius: 8px; color: var(--ob-accent); background: var(--ob-op-canvas); }
+.op-side li { flex-wrap: wrap; gap: 6px; }
+.ob-work .modal:has(.op-placement) { width: min(480px, 100%); border-radius: 16px; max-height: 90dvh; overflow: auto; }
+.op-destinations .modal__radio { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 12px; font-weight: 600; }
+.op-destinations .modal__radio:has(:checked) { background: var(--ob-op-canvas); }
+.op-destinations input { accent-color: var(--ob-accent); }
+.op-destinations span { overflow-wrap: anywhere; }
+.op-destinations small { margin-left: auto; color: var(--ob-muted); white-space: nowrap; font-weight: 400; }
+.op-placement { display: flex; background: var(--ob-op-canvas); padding: 4px; border-radius: 12px; margin: 18px 0 24px; }
+.op-placement button { flex: 1; padding: 12px 4px; border: none; border-radius: 9px; color: var(--ob-muted); background: transparent; font: 600 14px var(--ob-font); cursor: pointer; }
+.op-placement button[aria-pressed=true] { color: var(--ob-text); background: white; box-shadow: 0 1px 4px #0001; }
+.op-placement + .modal__actions button { border-radius: 12px; padding: 12px 16px; }
+.op-placement + .modal__actions button:last-child { background: var(--ob-accent); color: white; }

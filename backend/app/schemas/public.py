@@ -37,6 +37,7 @@ class ScanOptionsOut(BaseModel):
 
 
 class TicketSummaryOut(BaseModel):
+    transfer_count: int = 0
     id: uuid.UUID
     queue_id: uuid.UUID
     display_number: str
@@ -52,6 +53,7 @@ class CabinetInfo(BaseModel):
 
 
 class TicketDetailOut(TicketSummaryOut):
+    transferred_from_queue_name: str | None = None
     push_available: bool = False
     telegram_bot_username: str | None = None
     brand_color: str | None = None

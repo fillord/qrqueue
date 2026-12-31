@@ -1,8 +1,10 @@
+import logging
 import uuid
 from datetime import datetime, timedelta
 
 from fastapi.encoders import jsonable_encoder
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,6 +26,8 @@ from app.services.queue_availability import within_schedule
 from app.services.queue_day import ticket_day_cutoff
 from app.services.realtime import defer_event, queue_channel, publish_event
 from app.services.wait_estimate import estimate_wait_seconds
+
+logger = logging.getLogger(__name__)
 
 _CALLED_LIKE_STATUSES = (TicketStatus.called, TicketStatus.confirmed, TicketStatus.serving)
 _ACTIVE_STATUSES = (
@@ -54,8 +58,12 @@ async def _lock_client(db: AsyncSession, client_id: uuid.UUID | None) -> None:
 
 
 async def _lock_ticket(db: AsyncSession, ticket: Ticket) -> None:
-    await _lock_queues(db, ticket.queue_id)
+    queue_id = ticket.queue_id
+    await _lock_queues(db, queue_id)
     await db.refresh(ticket, with_for_update=True)
+    if ticket.queue_id != queue_id:
+        # A request authorized against the previous queue must not mutate the new visit.
+        raise ServiceError("invalid_transition", 409, status=ticket.status.value)
 
 
 async def expire_queue_tickets(db: AsyncSession, *, queue: Queue, organization: Organization,
@@ -227,8 +235,6 @@ async def call_next(
     if cabinet.status != CabinetStatus.free or cabinet.current_ticket_id is not None:
         raise ServiceError("cabinet_busy", 409)
 
-    # Tickets with called_at already set (returned from no_show) are ordered
-    # first, oldest called_at first; pure waiting tickets follow by created_at.
     result = await db.execute(
         select(Ticket)
         .where(Ticket.queue_id == queue.id, Ticket.status == TicketStatus.waiting)
@@ -401,8 +407,7 @@ async def return_to_queue(
 
     ticket.status = TicketStatus.waiting
     ticket.cabinet_id = None
-    # called_at is intentionally left as-is: call_next orders returned
-    # tickets ahead of fresh waiting ones by that preserved timestamp.
+    ticket.priority = 1  # Preserve priority on explicit no-show returns.
 
     await db.flush()
 
@@ -488,60 +493,73 @@ async def transfer(
     target_queue: Queue,
     organization: Organization,
     operator: User,
+    placement: str = "front",
+    cabinet_id: uuid.UUID | None = None,
     now: datetime | None = None,
 ) -> Ticket:
+    source_id = ticket.queue_id
     await _lock_client(db, ticket.client_id)
-    await _lock_queues(db, ticket.queue_id, target_queue.id)
+    await _lock_queues(db, source_id, target_queue.id)
     await db.refresh(ticket, with_for_update=True)
     now = now or utcnow()
-    _require_status(ticket, TicketStatus.waiting, TicketStatus.called, TicketStatus.confirmed)
-
+    _require_status(ticket, TicketStatus.called, TicketStatus.serving)
     await _require_current_ticket_day(db, ticket, now)
-
-    if target_queue.status != QueueStatus.open or not target_queue.is_active:
+    if (ticket.queue_id != source_id or operator.organization_id != organization.id
+            or ticket.organization_id != organization.id or target_queue.organization_id != organization.id
+            or (cabinet_id is not None and ticket.cabinet_id != cabinet_id)):
+        raise ServiceError("invalid_transition", 409)
+    if (source_id == target_queue.id or target_queue.deleted_at or not target_queue.is_active
+            or target_queue.status != QueueStatus.open):
         raise ServiceError("target_queue_unavailable", 409)
+    require_subscription(organization)
+    today = local_date(organization.timezone, now)
+    if not await within_schedule(db, target_queue, today, now, organization.timezone):
+        raise ServiceError("outside_schedule", 409)
+    if (target_queue.daily_ticket_limit is not None and target_queue.counter_date == today
+            and target_queue.last_ticket_number >= target_queue.daily_ticket_limit):
+        raise ServiceError("daily_limit_reached", 409)
 
     async with db.begin_nested():
-        ticket.status = TicketStatus.transferred
-
-        if ticket.cabinet_id is not None:
-            cabinet = await db.get(Cabinet, ticket.cabinet_id)
-            if cabinet is not None:
-                cabinet.status = CabinetStatus.free
+        await expire_queue_tickets(db, queue=target_queue, organization=organization, now=now)
+        if ticket.client_id and await _active_ticket(
+            db, ticket.client_id, target_queue, organization, exclude_id=ticket.id, now=now
+        ):
+            raise ServiceError("already_in_queue", 409)
+        if ticket.cabinet_id:
+            cabinet = await db.get(Cabinet, ticket.cabinet_id, with_for_update=True, populate_existing=True)
+            if cabinet and cabinet.current_ticket_id == ticket.id:
                 cabinet.current_ticket_id = None
+                cabinet.status = CabinetStatus.free
 
+        ticket.transferred_from_queue_id = source_id
+        ticket.queue_id = target_queue.id
+        ticket.transferred_at = now
+        ticket.transfer_count += 1
+        ticket.priority = int(placement == "front")
+        ticket.status = TicketStatus.waiting
+        ticket.cabinet_id = ticket.called_by = None
+        ticket.called_at = ticket.confirmed_at = ticket.serving_started_at = None
+        ticket.position_notified = False
+        ticket.call_count = 0
         await db.flush()
-
         await log_action(
-            db,
-            actor_type=AuditActorType.user,
-            actor_id=operator.id,
-            action="ticket.transferred",
-            entity_type="ticket",
-            entity_id=ticket.id,
-            organization_id=ticket.organization_id,
-            payload={"target_queue_id": str(target_queue.id)},
-        )
-        client = await db.get(Client, ticket.client_id) if ticket.client_id else None
-        new_ticket = await create_ticket(
-            db,
-            redis,
-            organization=organization,
-            queue=target_queue,
-            source=TicketSource.transfer,
-            client=client,
-            transferred_from=ticket.id,
-            actor_type=AuditActorType.user,
-            actor_id=operator.id,
-            now=now,
-            commit=False,
+            db, actor_type=AuditActorType.user, actor_id=operator.id, action="ticket.transferred",
+            entity_type="ticket", entity_id=ticket.id, organization_id=organization.id,
+            payload={"source_queue_id": str(source_id), "target_queue_id": str(target_queue.id),
+                     "placement": placement, "transfer_count": ticket.transfer_count},
         )
     await db.commit()
-    await publish_event(redis, ticket.queue_id, "ticket.updated", ticket_id=str(ticket.id), status=ticket.status.value)
-    await publish_event(redis, new_ticket.queue_id, "ticket.created", ticket_id=str(new_ticket.id), status=new_ticket.status.value)
-    visitor_notifications.schedule(redis, ticket)
-    visitor_notifications.schedule(redis, new_ticket)
-    return new_ticket
+    try:
+        await redis.delete(f"notif:approaching:{ticket.id}")
+    except RedisError:
+        logger.warning("Could not reset transfer notification")
+    for queue_id in (source_id, ticket.queue_id):
+        visitor_notifications.schedule(redis, ticket, queue_id=queue_id)
+        try:
+            await publish_event(redis, queue_id, "ticket.updated", ticket_id=str(ticket.id), status="waiting")
+        except RedisError:
+            logger.warning("Could not publish transfer")
+    return ticket
 
 
 async def leave(
@@ -663,6 +681,10 @@ async def build_ticket_detail(db: AsyncSession, ticket: Ticket) -> dict:
         "started_at": ticket.serving_started_at,
         "push_available": visitor_notifications.push_available(),
         "telegram_bot_username": telegram.bot_username(),
+        "transfer_count": ticket.transfer_count,
+        "transferred_from_queue_name": await db.scalar(select(Queue.name).where(
+            Queue.id == ticket.transferred_from_queue_id
+        )) if ticket.transferred_from_queue_id else None,
         "queue_name": queue.name,
         "display_number": ticket.display_number,
         "status": ticket.status,

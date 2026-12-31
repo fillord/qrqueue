@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,6 +16,7 @@ from app.schemas.trial_request import TrialRequestCreate
 from app.models.client import Client
 from app.models.enums import TicketStatus
 from app.models.ticket import Ticket
+from app.models.queue_kiosk import QueueKioskIssue
 from app.redis import get_redis
 from app.schemas.public import (
     PushSubscribeRequest,
@@ -125,6 +126,32 @@ async def my_tickets_route(
     tickets = list(result.scalars().all())
     await db.commit()
     return tickets
+
+
+@router.post("/tickets/{ticket_id}/claim", response_model=TicketDetailOut)
+async def claim_kiosk_ticket(
+    ticket_id: uuid.UUID, claim_id: uuid.UUID = Body(embed=True),
+    db: AsyncSession = Depends(get_db), client: Client = Depends(current_client),
+):
+    # Random receipt UUID travels in the URL fragment, never the HTTP request path.
+    await db.refresh(client, with_for_update=True)
+    ticket = await db.scalar(select(Ticket).join(QueueKioskIssue, QueueKioskIssue.ticket_id == Ticket.id)
+        .where(Ticket.id == ticket_id, QueueKioskIssue.id == claim_id).with_for_update(of=Ticket))
+    if not ticket or ticket.client_id not in (None, client.id):
+        raise HTTPException(404, "Not found")
+    if ticket.client_id is None:
+        if ticket.status not in (TicketStatus.waiting, TicketStatus.called, TicketStatus.serving):
+            raise HTTPException(404, "Not found")
+        org = await db.get(Organization, ticket.organization_id)
+        scope = Ticket.organization_id == org.id if org.one_ticket_per_org else Ticket.queue_id == ticket.queue_id
+        if await db.scalar(select(Ticket.id).where(scope, Ticket.client_id == client.id, Ticket.status.in_(
+                [TicketStatus.waiting, TicketStatus.called, TicketStatus.confirmed, TicketStatus.serving]))):
+            raise HTTPException(409, "already_in_queue")
+        ticket.client_id = client.id
+        await db.flush()
+    detail = await build_ticket_detail(db, ticket)
+    await db.commit()
+    return detail
 
 
 @router.get("/tickets/{ticket_id}", response_model=TicketDetailOut)

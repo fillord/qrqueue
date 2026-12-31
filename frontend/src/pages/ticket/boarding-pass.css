@@ -106,3 +106,5 @@
 .bp-stack .bp-stub .bp-options button { background: var(--ob-text); color: white; }
 .bp-options a, .bp-options span { padding: 10px 0; font-size: 14px; font-weight: 600; color: var(--ob-accent); text-decoration: none; }
 .bp-options span { color: var(--ob-muted); font-weight: 500; }
+
+.bp-stub .bp-transfer { padding: 9px 12px; background: var(--ob-op-canvas); border-radius: 10px; overflow-wrap: anywhere; }

@@ -214,7 +214,7 @@ async def state(item: QueueKiosk = Depends(device), db: AsyncSession = Depends(g
 
 
 def receipt_view(item, issue):
-    return {**issue.receipt, "request_id": issue.request_id,
+    return {**issue.receipt, "claim_id": issue.id, "request_id": issue.request_id,
             "printing_enabled": item.printing_enabled, "paper_width": item.paper_width}
 
 

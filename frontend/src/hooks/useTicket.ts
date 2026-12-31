@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { ApiError } from '../api/client'
+import { ApiError, apiPost } from '../api/client'
 import { getTicket } from '../api/public'
 import type { TicketDetail } from '../api/types'
 import { openReconnectingSocket, wsBaseUrl } from '../lib/reconnectingWebSocket'
@@ -55,24 +55,41 @@ export function useTicket(ticketId: string | undefined): UseTicketResult {
       }
     }
 
-    void fetchOnce()
-
-    const handle = openReconnectingSocket({
-      url: `${wsBaseUrl()}/ws/ticket/${ticketId}`,
-      onOpen: () => void fetchOnce(),
-      onMessage: (data) => {
+    // Claim before opening the socket so its handshake carries the new visitor cookie.
+    const claim = new URLSearchParams(window.location.hash.slice(1)).get('claim')
+    let handle: ReturnType<typeof openReconnectingSocket> | undefined
+    function connect() {
+      void fetchOnce()
+      handle = openReconnectingSocket({
+        url: `${wsBaseUrl()}/ws/ticket/${ticketId}`,
+        onOpen: () => void fetchOnce(),
+        onMessage: (data) => {
+          if (cancelled) return
+          revision += 1
+          setTicket(data as TicketDetail)
+          setNotFound(false)
+          setError(null)
+          setLoading(false)
+        },
+      })
+    }
+    if (claim) {
+      // Defer one microtask to avoid a duplicate POST on a StrictMode remount.
+      void Promise.resolve().then(async () => {
         if (cancelled) return
-        revision += 1
-        setTicket(data as TicketDetail)
-        setNotFound(false)
-        setError(null)
-        setLoading(false)
-      },
-    })
+        try {
+          await apiPost(`/api/public/tickets/${ticketId}/claim`, { claim_id: claim })
+          if (!cancelled) history.replaceState(history.state, '', location.pathname + location.search)
+        } catch {
+          // Fall back to the standard ownership check and unavailable-ticket view.
+        }
+        if (!cancelled) connect()
+      })
+    } else connect()
 
     return () => {
       cancelled = true
-      handle.close()
+      handle?.close()
     }
   }, [ticketId])
 

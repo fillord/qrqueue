@@ -144,3 +144,21 @@ it.each(['ru', 'kk', 'en'])('has complete kiosk translations in %s', language =>
   expect(Object.keys(value).sort()).toEqual(Object.keys(base).sort())
   expect(Object.keys(value.errors).sort()).toEqual(Object.keys(base.errors).sort())
 })
+
+it.each([58, 80])('renders the %i mm receipt and persists printer preferences', async width => {
+  vi.mocked(queueKioskApi.state).mockResolvedValue({ ...station, printing_enabled: true })
+  vi.mocked(queueKioskApi.issue).mockResolvedValue({ ...receipt, printing_enabled: true })
+  const first = render(<QueueKioskPage />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Настройки принтера' }))
+  expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('80')
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: String(width) } })
+  fireEvent.click(screen.getByRole('checkbox'))
+  first.unmount()
+  render(<QueueKioskPage />)
+  await selectService()
+  await waitFor(() => expect(window.print).toHaveBeenCalledTimes(1))
+  const paper = document.querySelector<HTMLElement>('.queue-kiosk-receipt')!
+  expect(paper.style.width).toBe(width + 'mm')
+  expect(paper.querySelector('svg path')).toBeTruthy()
+  expect(paper.textContent).toContain('Отслеживайте очередь с телефона')
+})

@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../app/AuthContext'
 import { adminPathAllowed } from '../../lib/adminPermissions'
+import Inbox from './Inbox'
 import DashboardShell from '../../components/DashboardShell'
 
 const groups = [
@@ -69,7 +70,7 @@ export default function AdminLayout() {
   const { user } = useAuth()
   if (!user) return null
   return (
-    <DashboardShell>
+    <DashboardShell banner={user.role === 'org_admin' ? <Inbox /> : null}>
       {adminPathAllowed(user, '/admin') && (
         <NavLink to="/admin" end className={linkClass}>
           <House size={19} aria-hidden />

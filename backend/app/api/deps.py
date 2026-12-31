@@ -12,6 +12,7 @@ from app.models.cabinet import Cabinet, CabinetOperator
 from app.models.client import Client
 from app.models.enums import UserRole
 from app.models.organization import Organization
+from app.plans import get_effective_entitlements
 from app.models.user import User
 from app.redis import get_redis
 from app.security import decode_access_token
@@ -123,7 +124,7 @@ async def active_organization(db: AsyncSession, organization_id: uuid.UUID) -> O
 
 async def active_hr_organization(db: AsyncSession, organization_id: uuid.UUID) -> Organization:
     org = await active_organization(db, organization_id)
-    if not org.hr_enabled:
+    if not get_effective_entitlements(org).hr_enabled:
         raise ServiceError("hr_disabled", 403, message="HR module is disabled for this organization")
     return org
 

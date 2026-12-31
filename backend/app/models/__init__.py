@@ -1,3 +1,4 @@
+from app.models.announcement import Announcement, AnnouncementRead
 from app.models.trial_request import TrialRequest
 from app.models.audit_log import AuditLog
 from app.models.base import Base
@@ -15,6 +16,7 @@ from app.models.user_profile_photo import UserProfilePhoto
 from app.models.attendance import AttendanceDepartment, Employee, EmployeeCalendarDay, EmployeeWorkSchedule, AttendanceEvent, AttendanceKiosk
 
 __all__ = [
+    "Announcement", "AnnouncementRead",
     "Base",
     "TrialRequest",
     "Organization",

@@ -14,6 +14,11 @@ import { apiErrorMessage } from '../../lib/apiError'
 import OrganizationFormModal from './OrganizationFormModal'
 import OrganizationEditModal from './OrganizationEditModal'
 
+function subscriptionStatus(org: Organization) {
+  const end = org.subscription_ends_at ?? (org.subscription_status === 'trial' ? org.trial_ends_at : null)
+  return end && Date.parse(end) <= Date.now() ? 'expired' : org.subscription_status ?? 'active'
+}
+
 export default function SaOrganizationsPage() {
   const { t } = useTranslation()
   const [loadError, setLoadError] = useState(false)
@@ -42,8 +47,9 @@ export default function SaOrganizationsPage() {
   }
 
   async function handleArchive(org: Organization) {
-    if (!window.confirm(t('crud.archiveOrganizationConfirm', { name: org.name }))) return
-    try { await archiveOrganization(org.id) }
+    const slug = window.prompt(t('control.confirm', { slug: org.slug }))
+    if (slug !== org.slug) return
+    try { await archiveOrganization(org.id, slug) }
     catch (err) { push(apiErrorMessage(err, t)) }
     finally { await load() }
   }
@@ -140,7 +146,7 @@ export default function SaOrganizationsPage() {
                   <code>{org.slug}</code>
                 </td>
                 <td>{t(`admin.saOrganizations.plan.${org.plan}`)}
-                  <div className="ob-plan-status">{t('billing.' + (org.subscription_status === 'trial' && org.trial_ends_at && Date.parse(org.trial_ends_at) <= Date.now() ? 'expired' : org.subscription_status ?? 'active'))}</div>
+                  <div className="ob-plan-status">{t('billing.' + subscriptionStatus(org))}</div>
                 </td>
                 <td>
                   <StatusBadge

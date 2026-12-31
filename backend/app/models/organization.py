@@ -1,5 +1,6 @@
 from datetime import date, datetime
 
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import Date, Boolean, false, DateTime, Enum, Float, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -9,6 +10,16 @@ from app.models.enums import Language, Plan
 
 class Organization(UUIDPkMixin, Base):
     __tablename__ = "organizations"
+
+    @property
+    def custom_branding(self) -> bool:
+        from app.plans import get_effective_entitlements
+        return get_effective_entitlements(self).custom_branding
+
+    @property
+    def public_brand(self):
+        enabled = self.custom_branding
+        return {"brand_color": self.brand_color if enabled else None, "logo_url": self.logo_url if enabled else None}
 
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(String(255), unique=True, nullable=False)
@@ -23,6 +34,9 @@ class Organization(UUIDPkMixin, Base):
         Enum(Plan, name="plan", values_callable=lambda e: [i.value for i in e]),
         nullable=False,
     )
+    limit_overrides: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    feature_overrides: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    subscription_ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     subscription_status: Mapped[str] = mapped_column(String(10), server_default="active", default="active")
     digest_enabled: Mapped[bool] = mapped_column(Boolean, server_default=false(), default=False)
     digest_chat_id: Mapped[str | None] = mapped_column(String(32))

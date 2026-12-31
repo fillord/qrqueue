@@ -15,6 +15,7 @@ from app.models.attendance import Employee
 from app.models.client import Client
 from app.models.enums import AuditActorType
 from app.models.organization import Organization
+from app.plans import get_effective_entitlements
 from app.models.ticket import Ticket
 from app.services.audit import log_action
 from app.services.errors import ServiceError
@@ -165,7 +166,7 @@ async def handle_update(db: AsyncSession, redis: Redis, update: dict):
             if isinstance(subject, Employee):
                 org = await db.get(Organization, subject.organization_id)
                 if (subject.deleted_at or not subject.is_active or not org or not org.is_active
-                        or org.deleted_at or not org.hr_enabled):
+                        or org.deleted_at or not get_effective_entitlements(org).hr_enabled):
                     return
                 labels = _LABELS.get(org.default_language, _LABELS["ru"])
                 await log_action(db, actor_type=AuditActorType.system, actor_id=None,

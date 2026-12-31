@@ -20,7 +20,7 @@ from app.services.slug import generate_unique_slug
 from app.services.tv_screens import _generate_pairing_code
 from datetime import datetime, timedelta
 from app.models.enums import Plan
-from app.plans import require_subscription, PLANS
+from app.plans import require_subscription, get_effective_entitlements
 from zoneinfo import ZoneInfo
 
 
@@ -40,8 +40,6 @@ async def create_organization(
 ) -> Organization:
     slug = payload.slug or await generate_unique_slug(db, payload.name)
 
-    if not PLANS[payload.plan].custom_branding and (payload.brand_color or payload.logo_url):
-        raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": "custom_branding"})
     org = Organization(
         name=payload.name,
         slug=slug,
@@ -57,6 +55,8 @@ async def create_organization(
         hr_enabled=payload.hr_enabled if payload.hr_enabled is not None else payload.plan == Plan.enterprise,
         one_ticket_per_org=payload.one_ticket_per_org,
     )
+    if not get_effective_entitlements(org).custom_branding and (payload.brand_color or payload.logo_url):
+        raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": "custom_branding"})
     db.add(org)
     await db.flush()
 
@@ -75,7 +75,7 @@ async def create_organization(
                         display_mode="queue"))
         if payload.template == "clinic":
             db.add(Department(organization_id=org.id, name="Общее отделение"))
-            if PLANS[org.plan].max_tv_screens != 1:
+            if get_effective_entitlements(org).max_tv_screens != 1:
                 db.add(TVScreen(organization_id=org.id, name="Расписание",
                                 pairing_code=await _generate_pairing_code(db), language=payload.default_language,
                                 display_mode="schedule"))
@@ -102,18 +102,25 @@ async def update_organization(
     changes = payload.model_dump(exclude_unset=True)
     if changes.get("plan") == Plan.enterprise and org.plan != Plan.enterprise:
         changes.setdefault("hr_enabled", True)
-    if changes.get("plan") == Plan.basic:
+    target_plan = get_effective_entitlements(Organization(
+        plan=changes.get("plan", org.plan), feature_overrides=changes.get("feature_overrides", org.feature_overrides)
+    ))
+    if not target_plan.telegram_digest and org.digest_enabled:
         changes["digest_enabled"] = False
-    target_plan = PLANS[changes.get("plan", org.plan)]
     if not target_plan.custom_branding and any(
         changes.get(k) and changes[k] != getattr(org, k) for k in ("logo_url", "brand_color")
     ):
         raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": "custom_branding"})
     if changes.get("subscription_status", org.subscription_status) == "trial":
-        if not changes.get("trial_ends_at", org.trial_ends_at) or (
-            org.subscription_status != "trial" and "trial_ends_at" not in changes
-        ):
-            changes["trial_ends_at"] = utcnow() + timedelta(days=14)
+        if "subscription_ends_at" in changes:
+            changes["trial_ends_at"] = changes["subscription_ends_at"]
+        elif "trial_ends_at" in changes or org.subscription_status != "trial":
+            changes["trial_ends_at"] = changes.get("trial_ends_at") or utcnow() + timedelta(days=14)
+            changes["subscription_ends_at"] = None
+    elif org.subscription_status == "trial" and "subscription_ends_at" not in changes:
+        changes["subscription_ends_at"] = None
+    if changes.get("is_active") == org.is_active:
+        changes.pop("is_active", None)
     for field, value in changes.items():
         setattr(org, field, value)
     await db.flush()

@@ -23,6 +23,8 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
   const [hrOverride, setHrOverride] = useState<boolean>()
   const [status, setStatus] = useState(initial.subscription_status ?? 'active')
   const [plan, setPlan] = useState(initial.plan)
+  const branding = initial.plan === plan && initial.custom_branding !== undefined
+    ? initial.custom_branding : plan !== 'basic'
   const [timezone, setTimezone] = useState(initial.timezone)
   const [language, setLanguage] = useState(initial.default_language)
   const [logoUrl, setLogoUrl] = useState(initial.logo_url ?? '')
@@ -38,7 +40,7 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
     try {
       await onSubmit({ name: name.trim(), slug: slug.trim(), plan, subscription_status: status, timezone: timezone.trim(),
         default_language: language, one_ticket_per_org: oneTicketPerOrg,
-        ...(plan !== 'basic' && { logo_url: logoUrl.trim() || null, brand_color: brandColor.trim() || null }),
+        ...(branding && { logo_url: logoUrl.trim() || null, brand_color: brandColor.trim() || null }),
         ...(hrOverride !== undefined && { hr_enabled: hrOverride }),
         video_large_upload_enabled: largeVideoUploads,
         ...(trialEndsAt !== toLocalDateTime(initial.trial_ends_at) && {
@@ -72,9 +74,9 @@ export default function OrganizationEditModal({ initial, onSubmit, onClose }: {
           {(['kk', 'ru', 'en'] as const).map((value) => <option key={value} value={value}>{t(`language.${value}`)}</option>)}
         </select></label>
       <label className="modal__field"><span>{t('admin.organization.logoUrl')}</span>
-        <input disabled={plan === 'basic'} value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} /></label>
+        <input disabled={!branding} value={logoUrl} onChange={(event) => setLogoUrl(event.target.value)} /></label>
       <label className="modal__field"><span>{t('admin.organization.brandColor')}</span>
-        <input disabled={plan === 'basic'} value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#008952" /></label>
+        <input disabled={!branding} value={brandColor} onChange={(event) => setBrandColor(event.target.value)} placeholder="#008952" /></label>
       <label className="modal__field modal__field--checkbox">
         <input type="checkbox" checked={hrOverride ?? (plan === 'enterprise' && initial.plan !== 'enterprise' || !!initial.hr_enabled)}
           onChange={event => setHrOverride(event.target.checked)} />

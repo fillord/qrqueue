@@ -35,6 +35,7 @@ const RegistrarPage = lazy(() => import('../pages/registrar/RegistrarPage'))
 const ScanPage = lazy(() => import('../pages/scan/ScanPage'))
 const SaAnalyticsPage = lazy(() => import('../pages/superadmin/SaAnalyticsPage'))
 const SaAuditLogPage = lazy(() => import('../pages/superadmin/SaAuditLogPage'))
+const AnnouncementsPage = lazy(() => import('../pages/superadmin/AnnouncementsPage'))
 const SaLayout = lazy(() => import('../pages/superadmin/SaLayout'))
 const SaOrganizationDetailPage = lazy(() => import('../pages/superadmin/SaOrganizationDetailPage'))
 const SaOrganizationsPage = lazy(() => import('../pages/superadmin/SaOrganizationsPage'))
@@ -147,6 +148,7 @@ export default function AppRouter() {
             <Route index element={<Navigate to="/sa/analytics" replace />} />
             <Route path="users" element={<SaUsersPage />} />
             <Route path="trial-requests" element={<SaTrialRequestsPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="organizations" element={<SaOrganizationsPage />} />
             <Route path="organizations/:id" element={<SaOrganizationDetailPage />} />
             <Route path="analytics" element={<SaAnalyticsPage />} />

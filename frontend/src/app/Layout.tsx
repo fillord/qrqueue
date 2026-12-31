@@ -71,6 +71,7 @@ export default function Layout() {
           {dashboard && assistant}
           {!scan && status === 'authenticated' && user && (
             <div className="app-header__auth">
+              <div id="admin-notices" />
               <Link className="app-header__profile" to="/profile" aria-label={t('profile.open')}>
                 <span className="app-header__avatar" aria-hidden="true">
                   {user.has_photo ? (

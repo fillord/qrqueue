@@ -1,10 +1,12 @@
 """Resource counts include disabled records but exclude archived ones."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from math import ceil
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
 from app.clock import utcnow
+from app.models.cabinet import Cabinet
 from app.models.enums import Plan, UserRole
 from app.models.organization import Organization
 from app.models.queue import Queue
@@ -17,28 +19,44 @@ class Entitlements:
     max_queues: int | None
     max_operators: int | None
     max_tv_screens: int | None
+    max_cabinets: int | None
     custom_branding: bool
     kiosk_enabled: bool
     advanced_analytics: bool
     telegram_digest: bool
+    hr_enabled: bool = False
+    has_custom_overrides: bool = False
 
 
 PLANS = {
-    Plan.basic: Entitlements(3, 5, 1, False, False, False, False),
-    Plan.pro: Entitlements(15, 25, 5, True, True, True, True),
-    Plan.enterprise: Entitlements(None, None, None, True, True, True, True),
+    Plan.basic: Entitlements(3, 5, 1, 5, False, False, False, False),
+    Plan.pro: Entitlements(15, 25, 5, 25, True, True, True, True),
+    Plan.enterprise: Entitlements(None, None, None, None, True, True, True, True),
 }
 # Legacy plan identifier, independent of a trial's expiration date.
 PLANS[Plan.trial] = PLANS[Plan.pro]
 RESOURCES = {
+    "cabinets": (Cabinet, Cabinet.deleted_at.is_(None)),
     "queues": (Queue, Queue.deleted_at.is_(None)),
     "operators": (User, User.deleted_at.is_(None), User.role == UserRole.operator),
     "tv_screens": (TVScreen,),
 }
 
 
+def get_effective_entitlements(org):
+    overrides = {k: None if v == -1 else v for k, v in (org.limit_overrides or {}).items() if v is not None}
+    overrides.update({("kiosk_enabled" if k == "kiosk" else k): v
+                      for k, v in (org.feature_overrides or {}).items() if v is not None})
+    return replace(PLANS[org.plan], **overrides, hr_enabled=bool(org.hr_enabled),
+                   has_custom_overrides=bool(overrides))
+
+
+def end_date(org):
+    return org.subscription_ends_at or (org.trial_ends_at if org.subscription_status == "trial" else None)
+
+
 def effective_status(org, now=None):
-    if org.subscription_status == "trial" and org.trial_ends_at and org.trial_ends_at <= (now or utcnow()):
+    if end_date(org) and end_date(org) <= (now or utcnow()):
         return "expired"
     return org.subscription_status
 
@@ -49,7 +67,7 @@ def require_subscription(org):
 
 
 def require_feature(org, name):
-    if not getattr(PLANS[org.plan], name):
+    if not getattr(get_effective_entitlements(org), name):
         raise HTTPException(403, {"code": "plan_feature_unavailable", "feature": name, "plan": org.plan})
 
 
@@ -70,19 +88,23 @@ async def check_creation(db, org_id, resource=None, *, feature=None):
     if feature:
         require_feature(org, feature)
     if resource:
-        limit = getattr(PLANS[org.plan], "max_" + resource)
+        limit = getattr(get_effective_entitlements(org), "max_" + resource)
         if limit is not None and await db.scalar(count_query(org_id, resource)) >= limit:
             raise HTTPException(403, {"code": "plan_limit_reached", "resource": resource,
                                       "limit": limit, "plan": org.plan})
 
 
 async def usage(db, org):
-    plan = PLANS[org.plan]
+    plan = get_effective_entitlements(org)
+    end = end_date(org)
     counts = (await db.execute(select(*[
         count_query(org.id, key).scalar_subquery().label(key) for key in RESOURCES
     ]))).mappings().one()
-    return dict(plan=org.plan, subscription_status=effective_status(org), trial_ends_at=org.trial_ends_at,
+    return dict(plan=org.plan, plan_label={Plan.basic: "Старт", Plan.enterprise: "Сеть"}.get(org.plan, "Бизнес"),
+                subscription_ends_at=end, days_remaining=max(0, ceil((end - utcnow()).total_seconds()/86400)) if end else None,
+                has_custom_overrides=plan.has_custom_overrides, hr_enabled=plan.hr_enabled,
+                subscription_status=effective_status(org), trial_ends_at=org.trial_ends_at,
                 limits={k: v for k, v in vars(plan).items() if k.startswith("max_")},
-                features={k: v for k, v in vars(plan).items() if not k.startswith("max_")},
+                features={k: getattr(plan, k) for k in ("custom_branding", "kiosk_enabled", "advanced_analytics", "telegram_digest")},
                 usage=dict(counts), digest_enabled=org.digest_enabled, digest_chat_id=org.digest_chat_id,
                 digest_time=org.digest_time)

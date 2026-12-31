@@ -1,3 +1,4 @@
+import Subscription from './Subscription'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -125,6 +126,7 @@ export default function ProfilePage() {
       </div>
     </header>
 
+    {user.role === 'org_admin' && <Subscription />}
     {(notice || error) && <div className={`profile-page__message${error ? ' profile-page__message--error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}</div>}
 
     <div className="profile-page__grid">

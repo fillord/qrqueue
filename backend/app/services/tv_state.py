@@ -143,8 +143,7 @@ async def build_tv_state(db: AsyncSession, screen: TVScreen) -> dict:
 
     return {
         "organization_name": organization.name if organization else "",
-        "logo_url": organization.logo_url if organization else None,
-        "brand_color": organization.brand_color if organization else None,
+        **(organization.public_brand if organization else {"logo_url": None, "brand_color": None}),
         "language": screen.language,
         # True signal for "can this screen show a QR at all" — deliberately
         # not derived from len(queues_out), which can be 1 for a hall screen

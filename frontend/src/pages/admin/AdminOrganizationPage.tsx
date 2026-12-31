@@ -120,15 +120,15 @@ export default function AdminOrganizationPage() {
           </div>
           <label>
             <span>{t('admin.organization.logoUrl')}</span>
-            {org.plan === 'basic' && <small>{t('billing.locked')}</small>}
-            <input disabled={org.plan === 'basic'} type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
+            {org.custom_branding === false && <small>{t('billing.plan_feature_unavailable')}</small>}
+            <input disabled={org.custom_branding === false} type="text" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://…" />
           </label>
 
           <label>
             <span>{t('admin.organization.brandColor')}</span>
             <input
               type="text"
-              disabled={org.plan === 'basic'}
+              disabled={org.custom_branding === false}
               value={brandColor}
               onChange={(e) => setBrandColor(e.target.value)}
               placeholder="#008952"

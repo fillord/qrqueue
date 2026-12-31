@@ -18,6 +18,7 @@ from app.api.registrar import router as registrar_router
 from app.api.superadmin import router as superadmin_router
 from app.api.tv import router as tv_router
 from app.api.tv_signage import router as tv_signage_router
+from app.api.announcements import router as announcements_router
 from app.api.workforce import router as workforce_router
 from app.api.telegram import router as telegram_router
 from app.config import settings
@@ -116,6 +117,7 @@ async def service_error_handler(request: Request, exc: ServiceError) -> JSONResp
     return JSONResponse(status_code=exc.status_code, content={"detail": {"code": exc.code, **exc.extra}})
 
 
+app.include_router(announcements_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(admin_router, prefix="/api")
 app.include_router(attendance_router, prefix="/api")

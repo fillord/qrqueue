@@ -191,8 +191,9 @@ async def _profile(db: AsyncSession, user: User) -> UserOut:
     if user.organization_id:
         org = await db.get(Organization, user.organization_id)
         if org is not None:
-            profile.brand_color = org.brand_color
-            profile.logo_url = org.logo_url
+            brand = org.public_brand
+            profile.brand_color = brand["brand_color"]
+            profile.logo_url = brand["logo_url"]
             profile.hr_enabled = org.hr_enabled
     return profile
 

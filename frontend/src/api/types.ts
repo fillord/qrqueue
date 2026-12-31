@@ -305,6 +305,8 @@ export interface TvScreen {
 }
 
 export interface Organization {
+  subscription_ends_at?: string | null
+  custom_branding?: boolean
   hr_enabled?: boolean | null
   id: string
   name: string

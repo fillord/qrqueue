@@ -157,6 +157,16 @@ async def download_daily_report_route(
 # --- organization ---------------------------------------------------------
 
 
+@router.get("/subscription")
+async def subscription(db: AsyncSession = Depends(get_db),
+                       organization_id: uuid.UUID = Depends(current_organization_id)):
+    data = await usage(db, await _get_organization(db, organization_id))
+    data["active_modules"] = [("kiosk" if k == "kiosk_enabled" else k) for k, v in data["features"].items() if v]
+    if data["hr_enabled"]:
+        data["active_modules"].append("hr_enabled")
+    return {k: v for k, v in data.items() if not k.startswith("digest_")}
+
+
 @router.get("/usage")
 async def get_usage(db: AsyncSession = Depends(get_db),
                     organization_id: uuid.UUID = Depends(current_organization_id)):

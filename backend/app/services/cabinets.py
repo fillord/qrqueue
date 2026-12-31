@@ -27,7 +27,7 @@ OPERATOR_CABINET_TTL_SECONDS = 12 * 60 * 60
 async def create_cabinet(
     db: AsyncSession, organization: Organization, payload: CabinetCreate, actor: User
 ) -> Cabinet:
-    await check_creation(db, organization.id)
+    await check_creation(db, organization.id, "cabinets")
     if payload.queue_id is not None:
         queue = await db.get(Queue, payload.queue_id)
         if queue is not None:
@@ -141,6 +141,7 @@ async def restore_cabinet(db: AsyncSession, cabinet: Cabinet, actor: User) -> Ca
         queue = await db.get(Queue, cabinet.queue_id)
         if queue is None or queue.deleted_at is not None:
             raise HTTPException(status_code=409, detail={"code": "archived_queue"})
+    await check_creation(db, cabinet.organization_id, "cabinets")
     cabinet.deleted_at = None
     cabinet.is_active = False
     cabinet.status = CabinetStatus.offline

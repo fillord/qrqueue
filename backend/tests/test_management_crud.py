@@ -41,6 +41,7 @@ async def test_superadmin_manages_and_archives_organization_and_users(client, ma
     response = await client.post('/api/sa/organizations', json={'name': 'Managed Clinic'})
     assert response.status_code == 201
     org_id = response.json()['id']
+    slug = response.json()['slug']
     response = await client.patch(f'/api/sa/organizations/{org_id}', json={'name': 'Updated Clinic', 'plan': 'pro'})
     assert response.status_code == 200
     assert response.json()['name'] == 'Updated Clinic' and response.json()['plan'] == 'pro'
@@ -73,7 +74,7 @@ async def test_superadmin_manages_and_archives_organization_and_users(client, ma
     response = await client.post(f'/api/sa/users/{user_id}/restore')
     assert response.status_code == 200 and response.json()['is_active'] is False
 
-    assert (await client.delete(f'/api/sa/organizations/{org_id}')).status_code == 204
+    assert (await client.request('DELETE', f'/api/sa/organizations/{org_id}', json={'confirm_slug': slug})).status_code == 204
     assert all(item['id'] != org_id for item in (await client.get('/api/sa/organizations')).json())
     archived_org = next(item for item in (await client.get('/api/sa/organizations?include_archived=true')).json() if item['id'] == org_id)
     assert archived_org['deleted_at'] is not None
@@ -123,7 +124,7 @@ async def test_archiving_blocks_active_tickets(client, db_session, make_user, ma
     sa, password = await make_user(email='busy-sa@example.com', role=UserRole.superadmin)
     await login(client, sa.email, password)
     assert (await client.delete(f'/api/sa/users/{staff.id}')).json()['detail']['code'] == 'active_tickets'
-    assert (await client.delete(f'/api/sa/organizations/{org.id}')).json()['detail']['code'] == 'active_tickets'
+    assert (await client.request('DELETE', f'/api/sa/organizations/{org.id}', json={'confirm_slug': org.slug})).json()['detail']['code'] == 'active_tickets'
 
 
 async def test_archived_organization_revokes_old_staff_sessions(client, make_user, make_organization):
@@ -134,7 +135,7 @@ async def test_archived_organization_revokes_old_staff_sessions(client, make_use
     old_session = client.cookies.get(settings.jwt_cookie_name)
     await client.post('/api/auth/logout')
     await login(client, sa.email, sa_password)
-    assert (await client.delete(f'/api/sa/organizations/{org.id}')).status_code == 204
+    assert (await client.request('DELETE', f'/api/sa/organizations/{org.id}', json={'confirm_slug': org.slug})).status_code == 204
     assert (await client.post(f'/api/sa/organizations/{org.id}/restore')).status_code == 200
     assert (await client.patch(f'/api/sa/organizations/{org.id}', json={'is_active': True})).status_code == 200
     client.cookies.set(settings.jwt_cookie_name, old_session)

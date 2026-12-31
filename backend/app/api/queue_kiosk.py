@@ -208,7 +208,7 @@ async def state(item: QueueKiosk = Depends(device), db: AsyncSession = Depends(g
     item.last_seen_at = now
     await db.commit()
     return {"id": item.id, "name": item.name, "organization_name": org.name,
-            "brand_color": org.brand_color, "logo_url": org.logo_url,
+            **org.public_brand,
             "language": item.language, "printing_enabled": item.printing_enabled,
             "paper_width": item.paper_width, "queues": entries}
 

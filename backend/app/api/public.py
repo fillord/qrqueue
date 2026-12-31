@@ -73,7 +73,7 @@ async def scan_options_route(
     organization = await db.get(Organization, screen.organization_id)
     now = utcnow()
     return {"organization_name": organization.name, "selection_token": issue_selection(screen.id),
-            "brand_color": organization.brand_color, "logo_url": organization.logo_url,
+            **organization.public_brand,
             "queues": await queue_options(db, queues, organization, now)}
 
 

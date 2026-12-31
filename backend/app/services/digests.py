@@ -12,7 +12,7 @@ from app.db import async_session_factory
 from app.models.organization import Organization
 from app.models.queue import Queue
 from app.models.ticket import Ticket
-from app.plans import PLANS, effective_status, require_feature, require_subscription
+from app.plans import get_effective_entitlements, effective_status, require_feature, require_subscription
 from app.services import telegram
 from app.services.analytics import _range_to_utc, get_analytics
 
@@ -63,7 +63,7 @@ async def send_due(db, org_id, now):
         Organization.id == org_id, Organization.digest_enabled, Organization.is_active,
         Organization.deleted_at.is_(None)
     ).with_for_update(skip_locked=True, key_share=True).execution_options(populate_existing=True))
-    if not org or not PLANS[org.plan].telegram_digest or effective_status(org, now) == "expired":
+    if not org or not get_effective_entitlements(org).telegram_digest or effective_status(org, now) == "expired":
         return False
     local = now.astimezone(ZoneInfo(org.timezone))
     if local.strftime("%H:%M") < org.digest_time or (

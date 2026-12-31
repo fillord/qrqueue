@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AliasChoices, StrictBool, AfterValidator, BaseModel, Field
 from app.schemas.validation import Name, Timezone, Color, PatchModel
 
 from app.models.enums import Language, Plan
@@ -36,11 +36,17 @@ class OrganizationCreate(BaseModel):
 
 
 class OrganizationUpdate(PatchModel):
-    nullable_fields = frozenset({"logo_url", "brand_color", "trial_ends_at"})
+    nullable_fields = frozenset({"logo_url", "brand_color", "trial_ends_at", "subscription_ends_at",
+                                 "limit_overrides", "feature_overrides"})
+    subscription_ends_at: TrialEnd | None = None
+    limit_overrides: dict[Literal["max_queues", "max_operators", "max_cabinets", "max_tv_screens"],
+                          Annotated[int, Field(strict=True, ge=-1)] | None] | None = None
+    feature_overrides: dict[Literal["custom_branding", "kiosk", "advanced_analytics", "telegram_digest"],
+                            StrictBool | None] | None = None
     name: Name | None = None
     slug: str | None = None
     timezone: Timezone | None = None
-    default_language: Language | None = None
+    default_language: Language = Field(default=Language.ru, validation_alias=AliasChoices("default_language", "locale"))
     logo_url: str | None = None
     brand_color: Color | None = None
     plan: Plan | None = None
@@ -67,6 +73,7 @@ class OrganizationSelfUpdate(PatchModel):
 
 
 class OrganizationOut(BaseModel):
+    custom_branding: bool
     id: uuid.UUID
     name: str
     slug: str
@@ -76,6 +83,7 @@ class OrganizationOut(BaseModel):
     brand_color: str | None
     plan: Plan
     subscription_status: SubscriptionStatus
+    subscription_ends_at: datetime | None
     trial_ends_at: datetime | None
     one_ticket_per_org: bool
     is_active: bool

@@ -28,6 +28,7 @@ export default function SaLayout() {
           <NavLink to="/sa/organizations" className={linkClass}>
             {t('admin.saOrganizations.title')}
           </NavLink>
+          <NavLink to="/sa/announcements" className={linkClass}>{t('control.news')}</NavLink>
           <NavLink to="/sa/users" className={linkClass}>
             {t('directory.users')}
           </NavLink>

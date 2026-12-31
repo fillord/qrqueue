@@ -16,7 +16,7 @@ function initialMenuOpen(): boolean {
   }
 }
 
-export default function DashboardShell({ children }: { children: ReactNode }) {
+export default function DashboardShell({ children, banner }: { children: ReactNode; banner?: ReactNode }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
   const [desktopOpen, setDesktopOpen] = useState(initialMenuOpen)
@@ -73,6 +73,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
       </nav>
       <div className="admin-layout__content">
         {!mobile && !menuOpen && toggle}
+        {banner}
         <Outlet />
       </div>
     </div>

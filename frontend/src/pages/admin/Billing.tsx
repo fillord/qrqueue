@@ -5,7 +5,7 @@ import type { Organization } from '../../api/types'
 import { apiErrorMessage } from '../../lib/apiError'
 import './billing.css'
 
-const resources = ['queues', 'operators', 'tv_screens'] as const
+const resources = ['queues', 'cabinets', 'operators', 'tv_screens'] as const
 type Resource = typeof resources[number]
 interface Usage {
   plan: Organization['plan']
@@ -97,9 +97,9 @@ export default function Billing({ settings = false }: { settings?: boolean }) {
       <div className="ob-bill-meters">{resources.map(key => {
         const limit = data.limits[`max_${key}`]
         const count = data.usage[key]
-        return <div key={key}>{t('billing.' + key)}
+        return <div key={key}>{t(key === 'cabinets' ? 'control.cabinets' : 'billing.' + key)}
           <b>{count} / {limit ?? '∞'}</b>
-          {limit !== null && <progress aria-label={t('billing.' + key)} max={limit} value={Math.min(count, limit)} />}
+          {limit !== null && <progress aria-label={t(key === 'cabinets' ? 'control.cabinets' : 'billing.' + key)} max={limit || 1} value={limit === 0 ? 1 : Math.min(count, limit)} />}
         </div>
       })}</div>
     </section>

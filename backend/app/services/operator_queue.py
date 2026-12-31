@@ -67,8 +67,7 @@ async def build_operator_queue_snapshot(db: AsyncSession, cabinet: Cabinet) -> d
     no_show = list(result.scalars().all())
 
     return {
-        "brand_color": organization.brand_color,
-        "logo_url": organization.logo_url,
+        **organization.public_brand,
         "hr_enabled": organization.hr_enabled,
         "queue_id": queue.id,
         "queue_status": queue.status,

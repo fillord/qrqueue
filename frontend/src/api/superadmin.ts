@@ -31,8 +31,8 @@ export function updateOrganization(id: string, payload: OrganizationEditPayload)
   return apiPatch<Organization>(`/api/sa/organizations/${id}`, payload)
 }
 
-export function archiveOrganization(id: string): Promise<void> {
-  return apiDelete<void>(`/api/sa/organizations/${id}`)
+export function archiveOrganization(id: string, confirm_slug: string): Promise<void> {
+  return apiDelete<void>(`/api/sa/organizations/${id}`, { confirm_slug })
 }
 
 export function restoreOrganization(id: string): Promise<Organization> {

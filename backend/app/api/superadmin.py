@@ -2,7 +2,10 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
+from pydantic import BaseModel
+from app.plans import PLANS, RESOURCES, usage
+from app.models.attendance import AttendanceDepartment, AttendanceKiosk, Employee
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import require_role
@@ -62,13 +65,30 @@ async def list_organizations_route(
     return await list_organizations(db)
 
 
-@router.get("/organizations/{org_id}", response_model=OrganizationOut)
+@router.get("/organizations/{org_id}")
 async def get_organization_route(
     org_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     actor: User = Depends(require_superadmin),
-) -> Organization:
-    return await _get_org_or_404(db, org_id, allow_archived=True)
+):
+    org = await _get_org_or_404(db, org_id, allow_archived=True)
+    data = await usage(db, org)
+    users = await db.scalars(select(User).where(User.organization_id == org_id, User.deleted_at.is_(None))
+                             .order_by(User.full_name))
+    hr = {}
+    for key, model in (("departments", AttendanceDepartment), ("employees", Employee), ("kiosks", AttendanceKiosk)):
+        query = select(func.count()).select_from(model).where(model.organization_id == org_id)
+        if model != AttendanceDepartment:
+            query = query.where(model.deleted_at.is_(None))
+        hr[key] = await db.scalar(query)
+    return dict(OrganizationOut.model_validate(org).model_dump(),
+                subscription_ends_at=data["subscription_ends_at"], effective_status=data["subscription_status"],
+                limit_overrides=org.limit_overrides, feature_overrides=org.feature_overrides,
+                limits=data["limits"], features=data["features"], has_custom_overrides=data["has_custom_overrides"],
+                usage=data["usage"], hr=hr, users=[AdminOut.model_validate(u) for u in users],
+                plans={name: {k: v for k, v in vars(plan).items() if k not in ("hr_enabled", "has_custom_overrides")}
+                       for name, plan in PLANS.items()},
+                **{k + "_count": data["usage"][k] for k in RESOURCES})
 
 
 @router.patch("/organizations/{org_id}", response_model=OrganizationOut)
@@ -90,13 +110,23 @@ async def update_organization_route(
     return org
 
 
+class ArchiveConfirmation(BaseModel):
+    confirm_slug: str
+
+
 @router.delete("/organizations/{org_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def archive_organization_route(
+    confirmation: ArchiveConfirmation,
     org_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
     actor: User = Depends(require_superadmin),
 ) -> None:
     org = await _get_org_or_404(db, org_id)
+    await db.refresh(org, with_for_update=True)
+    if org.deleted_at:
+        raise HTTPException(404, "Not found")
+    if confirmation.confirm_slug != org.slug:
+        raise HTTPException(422, {"code": "slug_mismatch"})
     await archive_organization(db, org, actor)
     await db.commit()
 
@@ -348,3 +378,24 @@ async def restore_user_route(
     user = await restore_org_user(db, user, actor)
     await db.commit()
     return await _user_directory_row(db, user)
+
+
+class OrganizationUserCreate(AdminCreate):
+    role: UserRole
+
+
+@router.post("/organizations/{org_id}/users", response_model=UserDirectoryOut, status_code=201)
+async def add_user(org_id: uuid.UUID, payload: OrganizationUserCreate,
+                   db: AsyncSession = Depends(get_db), actor: User = Depends(require_superadmin)):
+    if payload.role not in (UserRole.org_admin, UserRole.operator, UserRole.registrar):
+        raise HTTPException(422, "Invalid role")
+    return await create_user_route(UserCreate(organization_id=org_id, **payload.model_dump(exclude_unset=True)), db, actor)
+
+
+@router.patch("/organizations/{org_id}/users/{user_id}", response_model=UserDirectoryOut)
+async def edit_user(org_id: uuid.UUID, user_id: uuid.UUID, payload: UserUpdate,
+                    db: AsyncSession = Depends(get_db), actor: User = Depends(require_superadmin)):
+    user = await db.get(User, user_id)
+    if not user or user.organization_id != org_id or user.role == UserRole.superadmin:
+        raise HTTPException(404, "Not found")
+    return await update_user_route(user_id, payload, db, actor)

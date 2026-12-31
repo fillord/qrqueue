@@ -28,7 +28,7 @@ export default function UserFormModal({ initial, organizations, onSubmit, onClos
   const [fullName, setFullName] = useState(initial?.full_name ?? '')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<ManagedUserRole>(initial?.role === 'org_admin' || initial?.role === 'registrar' ? initial.role : 'operator')
-  const [organizationId, setOrganizationId] = useState(initial?.organization_id ?? '')
+  const [organizationId, setOrganizationId] = useState(initial?.organization_id ?? (organizations.length === 1 ? organizations[0].id : ''))
   const [submitting, setSubmitting] = useState(false)
   const [modules, setModules] = useState<AdminModule[]>(initial?.role === 'org_admin' ? initial.admin_modules ?? [...ADMIN_MODULES] : [...ADMIN_MODULES])
   const valid = email.trim() && fullName.trim() && (initial || password.length >= 8) && (initial || organizationId)

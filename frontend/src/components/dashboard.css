@@ -14,7 +14,6 @@
 }
 .ob-console .admin-layout__nav-heading { color: #232327; font-weight: 620; }
 .ob-console .admin-layout__nav-heading svg { flex: none; }
-.ob-console summary::-webkit-details-marker { display: none; }
 .ob-console .admin-layout__nav-heading::after {
   content: ''; width: 6px; height: 6px; flex: none; margin-left: auto; margin-right: 4px;
   border-right: 1.5px solid; border-bottom: 1.5px solid; color: #85858d; transform: rotate(-45deg);
@@ -24,7 +23,7 @@
 .ob-console .admin-layout__link--active { color: var(--ob-accent); font-weight: 680; background: var(--color-surface-brand-tint); }
 .ob-console .admin-layout__menu-toggle { color: var(--color-muted); cursor: pointer; }
 .ob-console .admin-layout__sidebar:not(:has([data-hr=true])) .admin-layout__menu-toggle { margin-top: auto; }
-.ob-console .admin-layout__content { padding: clamp(18px,2.4vw,42px); }
+.ob-console .admin-layout__content { container: admin-content / inline-size; padding: clamp(18px,2.4vw,42px); }
 .ob-console :is(.admin-page, .admin-tv-screens, .admin-home__operations, .admin-home__setup,
  .admin-analytics__card, .admin-analytics__section), .ob-console .admin-home__overview > div {
   background: white; border: none; border-radius: 16px; box-shadow: none;
@@ -117,17 +116,52 @@
 .admin-organization__actions { grid-column: 1/-1; display: flex; align-items: center; gap: 14px; }
 .admin-organization__saved { color: var(--ob-success); }
 .admin-organization__error { color: var(--ob-danger); }
-.ob-console .admin-tv-screens__form { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; }
+.admin-tv-screens { container: tv-form / inline-size; }
+.ob-console .admin-tv-screens__form {
+  grid-template-columns: minmax(0, 1fr) minmax(224px, 1fr) minmax(348px, 1.55fr) minmax(136px, .65fr);
+  gap: 14px;
+}
+.ob-console .admin-tv-screens__fields[data-mode=queue] {
+  grid-template-columns: minmax(0, 1fr) minmax(224px, 1fr) minmax(136px, .65fr) minmax(348px, 1.55fr);
+}
+.ob-console .dashboard-detail-panel > :is(.admin-tv-screens, .signage-admin),
+.ob-console .dashboard-detail-panel .admin-tv-screens__form {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+.ob-console .dashboard-detail-panel .admin-tv-screens__card {
+  border-top: 1px solid var(--ob-border);
+  border-radius: 0;
+}
+.ob-console .dashboard-detail-panel .admin-tv-screens__card-header { padding-inline: 0; }
+.ob-console .dashboard-detail-panel .admin-tv-screens__summary { margin-inline: 0; }
+.ob-console .dashboard-detail-panel .admin-tv-screens__settings { padding-inline: 0; padding-bottom: 0; }
+.ob-console .admin-tv-screens__card-actions button { white-space: normal; text-align: left; }
+.ob-console .admin-tv-screens__create-queues legend { max-width: 100%; }
+.ob-console .admin-tv-screens__create-queue-list label { overflow-wrap: anywhere; }
+@container tv-form (max-width: 999px) {
+  .ob-console .admin-tv-screens__form, .ob-console .admin-tv-screens__fields[data-mode=queue] {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+@container tv-form (max-width: 760px) {
+  .ob-console .admin-tv-screens__form, .ob-console .admin-tv-screens__fields[data-mode=queue] {
+    grid-template-columns: minmax(0,1fr);
+  }
+}
+@container tv-form (max-width: 400px) {
+  .ob-console .admin-tv-screens .admin-tv-screens__form select,
+  .ob-console .admin-tv-screens .admin-tv-screens__fields select { font-size: 13px; padding-left: 9px; }
+}
 .ob-console .admin-tv-screens__form button { grid-column: 1/-1; justify-self: start; }
 .ob-console .admin-tv-screens__create-queues { min-width: 0; background: var(--ob-control); border: 0; padding: 12px; }
 .ob-console .admin-tv-screens__card-actions button { background: var(--ob-op-canvas); border: 0; }
 .ob-console .admin-tv-screens__settings { background: var(--ob-surface); }
 @media (max-width: 1100px) {
-  .ob-console .admin-tv-screens__form { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .admin-organization__form { grid-template-columns: minmax(0,1fr); }
-}
-@media (max-width: 640px) {
-  .ob-console .admin-tv-screens__form { grid-template-columns: minmax(0,1fr); }
 }
 .ob-console .admin-tv-screens__create-queues > label {
   display: inline-flex; align-items: center; gap: 6px; margin: 6px 18px 0 0; font-size: 14px;
@@ -144,4 +178,51 @@
   }
   .ob-org-edit .modal__field { min-width: 0; }
   .ob-org-edit .modal__actions { grid-column: 1 / -1; }
+}
+
+/* Keep field names and row actions together when the sidebar leaves little room. */
+@container admin-content (max-width: 880px) {
+  .ob-console .admin-table--records {
+    display: block;
+    min-width: 0;
+    width: 100%;
+  }
+  .admin-table--records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .admin-table--records tbody, .admin-table--records tr { display: block; }
+  .admin-table--records tr { padding-block: 12px; }
+  .admin-table--records tr + tr { border-top: 1px solid var(--ob-border); }
+  .ob-console .admin-table--records tr > td {
+    display: block;
+    min-width: 0;
+    padding: 6px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ob-console .admin-table--records tr > td[data-field]:not(:first-child) {
+    display: grid;
+    grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 10px;
+  }
+  .admin-table--records td[data-field]:not(:first-child)::before {
+    content: attr(data-field);
+    color: #52525b;
+    font-size: 13px;
+  }
+  .admin-table--records td[data-field]:not(:first-child) > * { grid-column: 2; }
+  .ob-console .admin-table--records td .cp-actions { justify-content: flex-start; }
+  .ob-console .admin-table--records td :is(a,button) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ob-console .admin-table--records .admin-queues__status-cell { max-width: 100%; }
 }

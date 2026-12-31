@@ -29,7 +29,7 @@
 .attendance-admin__filters input { width: auto; }
 .attendance-admin__filters button { background: #fff; color: #155a40; border-color: #b8d2c0; }
 .attendance-admin__filters span { color: #50685a; margin-left: auto; }
-.attendance-admin__create { display: grid; grid-template-columns: repeat(3, minmax(160px, 1fr)) auto; gap: 14px; align-items: end; margin: 22px 0; }
+.attendance-admin__create { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 14px; align-items: end; margin: 22px 0; }
 .attendance-admin__create > button { grid-column: 1 / -1; justify-self: start; }
 .attendance-admin__schedule-fieldset { grid-column: 1 / -1; min-width: 0; margin: 4px 0; padding: 18px; border: 1px solid #cddfd2; border-radius: 12px; }
 .attendance-admin__schedule-fieldset legend { padding: 0 7px; color: #194b35; font-weight: 800; }
@@ -44,7 +44,6 @@
 .attendance-admin input, .attendance-admin select, .attendance-dialog input, .attendance-dialog select, .attendance-phone input { min-width: 0; width: 100%; padding: 12px 14px; border: 1px solid #a9c0b2; border-radius: 10px; background: #fff; color: #163b2d; font: inherit; }
 .attendance-admin button, .attendance-dialog button, .attendance-button, .attendance-phone button { padding: 11px 16px; border: 1px solid #146747; border-radius: 10px; background: #146747; color: #fff; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
 .attendance-admin button:disabled, .attendance-dialog button:disabled, .attendance-phone button:disabled { opacity: .55; cursor: not-allowed; }
-.attendance-admin button:focus-visible, .attendance-dialog button:focus-visible, .attendance-phone button:focus-visible, .attendance-kiosk button:focus-visible, .attendance-button:focus-visible { outline: 3px solid #2b8df7; outline-offset: 3px; }
 .attendance-person { display: flex; justify-content: space-between; align-items: center; gap: 20px; border-top: 1px solid #e3ebe5; padding: 18px 0; }
 .attendance-person > div:first-child { display: grid; gap: 3px; min-width: 0; }
 .attendance-person strong { font-size: 1.12rem; color: #153f31; }

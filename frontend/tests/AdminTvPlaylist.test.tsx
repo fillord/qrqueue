@@ -255,3 +255,13 @@ it('lets an admin exclude internal departments from a schedule TV', async () => 
   expect((await options.findByRole<HTMLInputElement>('checkbox', { name: 'Cardiology' })).checked).toBe(true)
   expect((await options.findByRole<HTMLInputElement>('checkbox', { name: 'Administration' })).checked).toBe(false)
 })
+
+it('keeps the page title only on the standalone TV screen route', async () => {
+  const { rerender } = render(<AdminTvScreensPage />)
+  await screen.findByText('Lobby media')
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  rerender(<AdminTvScreensPage organizationId="org-1" />)
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  expect(screen.getByRole('heading', { name: 'Lobby media' })).toBeTruthy()
+  expect(screen.getAllByRole('combobox')).toHaveLength(3)
+})

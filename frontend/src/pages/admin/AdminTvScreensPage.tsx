@@ -141,7 +141,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
 
   return (
     <div className="admin-tv-screens">
-      <h1>{t('adminTv.title')}</h1>
+      {!organizationId && <h1>{t('adminTv.title')}</h1>}
 
       <form className="admin-tv-screens__form" data-assistant-tour="create-screen" onSubmit={(e) => void handleSubmit(e)}>
         <input
@@ -233,7 +233,7 @@ export default function AdminTvScreensPage({ organizationId }: { organizationId?
                     <iframe title={t('adminTv.preview.title', { name: screen.name })} src={`/tv/preview/${screen.id}${organizationId ? `?organization_id=${encodeURIComponent(organizationId)}` : ''}`} />
                   </div>}
                 </div>
-                <div className="admin-tv-screens__fields">
+                <div className="admin-tv-screens__fields" data-mode={screen.display_mode}>
                   <label>{t('adminTv.nameLabel')}<input type="text" defaultValue={screen.name} key={`${screen.id}-${screen.name}`} maxLength={200} disabled={submitting} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} onBlur={(e) => { const value = e.currentTarget.value.trim(); if (!value) { e.currentTarget.value = screen.name; return } if (value !== screen.name) void changeScreen(screen, { name: value }) }} /></label>
                   <label>{t('signage.screenMode')}<select value={screen.display_mode} disabled={submitting} onChange={(e) => void changeScreen(screen, { display_mode: e.target.value as TvScreen['display_mode'] })}><option value="queue">{t('signage.modeQueue')}</option>{canTv && <><option value="schedule">{t('signage.modeSchedule')}</option><option value="media">{t('signage.modeMedia')}</option></>}</select></label>
                   <label>{t('adminTv.language')}<select value={screen.language} disabled={submitting} onChange={(e) => void changeLanguage(screen, e.target.value as TvScreen['language'])}><option value="kk">Қазақша</option><option value="ru">Русский</option><option value="en">English</option></select></label>

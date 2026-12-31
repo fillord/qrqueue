@@ -109,7 +109,7 @@ export default function AdminQueuesPage() {
         <p className="admin-page__empty">{t('admin.queues.empty')}</p>
       ) : (
         <div className="ob-table-scroll">
-          <table className="admin-table" data-assistant-tour="queue-list">
+          <table className="admin-table admin-table--records" data-assistant-tour="queue-list">
             <thead>
               <tr>
                 <th>{t('admin.queues.columns.name')}</th>
@@ -122,11 +122,11 @@ export default function AdminQueuesPage() {
             <tbody>
               {queues.map((queue) => (
                 <tr key={queue.id}>
-                  <td>{queue.name}{queue.deleted_at ? ` (${t('crud.archived')})` : !queue.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
-                  <td>
+                  <td data-field={t('admin.queues.columns.name')}>{queue.name}{queue.deleted_at ? ` (${t('crud.archived')})` : !queue.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
+                  <td data-field={t('admin.queues.columns.prefix')}>
                     <code>{queue.ticket_prefix}</code>
                   </td>
-                  <td>
+                  <td data-field={t('admin.queues.columns.status')}>
                     <div className="admin-queues__status-cell" data-tone={queue.deleted_at ? 'neutral' : STATUS_TONE[queue.status]}>
                       <select
                         aria-label={t('admin.queues.columns.status') + ' · ' + queue.name}
@@ -140,7 +140,7 @@ export default function AdminQueuesPage() {
                       </select>
                     </div>
                   </td>
-                  <td>{queue.waiting_count}</td>
+                  <td data-field={t('admin.queues.columns.waiting')}>{queue.waiting_count}</td>
                   <td className="admin-table__actions">
                     {queue.deleted_at ? <button type="button" onClick={() => void handleRestore(queue)}>{t('crud.restore')}</button> : <>
                       <button type="button" onClick={() => setEditing(queue)}>{t('admin.queues.edit')}</button>

@@ -122,7 +122,7 @@ export default function AdminUsersPage() {
             { key: 'role', label: t('admin.users.columns.role'), value: (item) => t(`admin.users.role.${item.role}`) },
           ]}
         >{(visible) => (
-        <table className="admin-table">
+        <table className="admin-table admin-table--records">
           <thead>
             <tr>
               <th>{t('admin.users.columns.fullName')}</th>
@@ -135,10 +135,10 @@ export default function AdminUsersPage() {
           <tbody>
             {visible.map((user) => (
               <tr key={user.id}>
-                <td>{user.full_name}</td>
-                <td>{user.email}</td>
-                <td>{t(`admin.users.role.${user.role}`)}</td>
-                <td>
+                <td data-field={t('admin.users.columns.fullName')}>{user.full_name}</td>
+                <td data-field={t('admin.users.columns.email')}>{user.email}</td>
+                <td data-field={t('admin.users.columns.role')}>{t(`admin.users.role.${user.role}`)}</td>
+                <td data-field={t('admin.users.columns.status')}>
                   <StatusBadge
                     tone={user.is_active && !user.deleted_at ? 'success' : 'neutral'}
                     label={t(user.deleted_at ? 'crud.archived' : user.is_active ? 'admin.users.active' : 'admin.users.inactive')}

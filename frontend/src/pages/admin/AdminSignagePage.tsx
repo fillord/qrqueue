@@ -185,7 +185,7 @@ export default function AdminSignagePage({ organizationId }: { organizationId?: 
   }
 
   return <div className="admin-page signage-admin">
-    <div className="admin-page__header"><h1>{t('signage.title')}</h1></div>
+    {!organizationId && <div className="admin-page__header"><h1>{t('signage.title')}</h1></div>}
     <p className="admin-page__hint">{t('signage.intro')}</p>
     {loadError && <LoadError retry={() => void load()} />}
     {departments === null ? <div className="spinner" aria-hidden="true" /> : <>

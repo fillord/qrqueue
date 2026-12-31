@@ -1,0 +1,98 @@
+:root {
+  --ob-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%236B7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --ob-focus: #008952;
+}
+
+/* Preserve the arrow even when a lazy page sets background or padding shorthand.
+   Leave the surface color, left inset and control height to the component. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  padding-right: 36px !important;
+  background-image: var(--ob-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 12px center !important;
+  background-size: 16px 16px !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  select { appearance: auto; background-image: none !important; }
+}
+
+:is(a, button, summary, input, select, textarea, [tabindex], [role=button]):focus:not(:focus-visible) {
+  outline: none;
+}
+:is(a, button, summary, input, select, textarea, [tabindex], [role=button]):focus-visible {
+  outline: 2px solid var(--ob-focus);
+  outline-offset: 2px;
+}
+:is(input, textarea, select):focus-visible {
+  outline-offset: 1px;
+}
+
+details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+details > summary::-webkit-details-marker { display: none; }
+/* Navigation groups have their own directional marker. */
+details:not(.admin-layout__nav-group) > summary,
+.admin-tv-screens button[aria-expanded] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+details:not(.admin-layout__nav-group) > summary::after,
+.admin-tv-screens button[aria-expanded]::after {
+  content: '';
+  flex: 0 0 16px;
+  height: 16px;
+  margin-left: auto;
+  background: var(--ob-chevron) center / 16px no-repeat;
+}
+details[open]:not(.admin-layout__nav-group) > summary::after,
+.admin-tv-screens button[aria-expanded=true]::after { transform: rotate(180deg); }
+
+details:is(.dashboard-detail-panel, .admin-home__completed-setup, .attendance-admin__import,
+    .signage-admin__disclosure, .admin-report__operators, .operator-queue__no-show,
+    .audit-object__details) {
+  min-width: 0;
+  background: var(--ob-surface);
+  color: var(--ob-text);
+  border: 0;
+  border-radius: 16px;
+  box-shadow: none;
+}
+details:is(.dashboard-detail-panel, .admin-home__completed-setup, .attendance-admin__import,
+    .signage-admin__disclosure, .admin-report__operators) {
+  padding: 0 clamp(16px, 2vw, 22px);
+}
+details:is(.dashboard-detail-panel, .admin-home__completed-setup, .attendance-admin__import,
+    .signage-admin__disclosure, .admin-report__operators) > summary {
+  min-height: 58px;
+  color: var(--ob-text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+details.dashboard-detail-panel > summary { font-size: 19px; min-height: 64px; }
+details.dashboard-detail-panel[open], details.attendance-admin__import[open],
+details.signage-admin__disclosure[open], details.admin-report__operators[open] { padding-bottom: 20px; }
+details.dashboard-detail-panel > summary:hover { color: var(--ob-accent); }
+.admin-home__completed-setup .admin-home__setup-heading { padding: 0 0 12px; }
+.admin-home__completed-setup .admin-home__step { padding-inline: 0; }
+.admin-filters label, .directory__toolbar label, .modal__field,
+.attendance-admin label, .attendance-dialog label, .signage-admin__section label {
+  max-width: 100%;
+  min-width: 0;
+}
+.admin-filters label:has(select) { flex: 1 1 240px; }
+.admin-filters label > select, .modal__field select { width: 100%; }
+.admin-cabinets__operator-add { flex-wrap: wrap; }
+.admin-cabinets__operator-add select { flex: 1 1 220px; }
+.signage-admin__section input, .admin-filters input, .attendance-admin__import input { max-width: 100%; }

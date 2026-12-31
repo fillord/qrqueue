@@ -104,8 +104,7 @@ export default function AdminWorkforcePage({ mode }: { mode: 'calendar' | 'times
     {loading && <p role="status">{t('workforce.loading')}</p>}
     {!loading && employees.length === 0 && <p>{t('workforce.empty')}</p>}
     {mode === 'calendar' && employees.length > 0 && <section className="attendance-admin__section" id="workforce-editor">
-      <h2>{t('workforce.calendar')}</h2>
-      <form className="attendance-admin__create" onSubmit={event => { event.preventDefault(); void mutate() }}>
+      <form aria-label={t('workforce.calendar')} className="attendance-admin__create" onSubmit={event => { event.preventDefault(); void mutate() }}>
         <label>{t('workforce.employee')}<select required value={employeeId} onChange={event => { setEmployeeId(event.target.value); setSelected(null) }}><option value="">—</option>{employees.filter(person => person.is_active).map(person => <option key={person.id} value={person.id}>{person.full_name}</option>)}</select></label>
         <label>{t('workforce.from')}<input required type="date" value={from} onChange={event => { setFrom(event.target.value); setSelected(null) }} /></label>
         <label>{t('workforce.to')}<input required type="date" min={from} value={to} onChange={event => { setTo(event.target.value); setSelected(null) }} /></label>

@@ -19,7 +19,7 @@ const STEP_LINKS: Record<StepKey, string> = {
 
 const STEP_KEYS: StepKey[] = ['queue', 'cabinet', 'operator', 'assignment', 'screen']
 
-function SetupList({ data }: { data: AdminHomeData }) {
+function SetupList({ data, embedded = false }: { data: AdminHomeData; embedded?: boolean }) {
   const { t } = useTranslation()
   const completed: Record<StepKey, boolean> = {
     queue: data.queues.length > 0,
@@ -34,7 +34,7 @@ function SetupList({ data }: { data: AdminHomeData }) {
   return <div className="admin-home__setup">
     <div className="admin-home__setup-heading">
       <div>
-        <h2>{t('admin.home.setupTitle')}</h2>
+        {!embedded && <h2>{t('admin.home.setupTitle')}</h2>}
         <p>{t('admin.home.setupIntro')}</p>
       </div>
       <span className="admin-home__progress-text">{t('admin.home.progress', { done: doneCount, total: STEP_KEYS.length })}</span>
@@ -132,7 +132,7 @@ export default function AdminHomePage() {
       </section>
       <details className="admin-home__completed-setup">
         <summary>{t('admin.home.reviewSetup')}</summary>
-        <SetupList data={data} />
+        <SetupList data={data} embedded />
       </details>
     </>}
   </div>

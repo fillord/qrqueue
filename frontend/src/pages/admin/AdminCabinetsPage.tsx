@@ -114,7 +114,7 @@ export default function AdminCabinetsPage() {
       ) : cabinets.length === 0 ? (
         <p className="admin-page__empty">{t('admin.cabinets.empty')}</p>
       ) : (
-        <table className="admin-table" data-assistant-tour="cabinet-list">
+        <table className="admin-table admin-table--records" data-assistant-tour="cabinet-list">
           <thead>
             <tr>
               <th>{t('admin.cabinets.columns.label')}</th>
@@ -126,9 +126,9 @@ export default function AdminCabinetsPage() {
           <tbody>
             {cabinets.map((cabinet) => (
               <tr key={cabinet.id}>
-                <td>{cabinet.label}{cabinet.deleted_at ? ` (${t('crud.archived')})` : !cabinet.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
-                <td>{queues.find((q) => q.id === cabinet.queue_id)?.name ?? '—'}</td>
-                <td>
+                <td data-field={t('admin.cabinets.columns.label')}>{cabinet.label}{cabinet.deleted_at ? ` (${t('crud.archived')})` : !cabinet.is_active ? ` (${t('admin.users.inactive')})` : ''}</td>
+                <td data-field={t('admin.cabinets.columns.queue')}>{queues.find((q) => q.id === cabinet.queue_id)?.name ?? '—'}</td>
+                <td data-field={t('admin.cabinets.columns.status')}>
                   <StatusBadge tone={cabinet.deleted_at ? 'neutral' : STATUS_TONE[cabinet.status]} label={cabinet.deleted_at ? t('crud.archived') : t(`operator.cabinetStatus.${cabinet.status}`)} />
                 </td>
                 <td className="admin-table__actions">

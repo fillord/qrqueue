@@ -19,7 +19,7 @@
 .profile-card__heading p { margin: 0; color: var(--color-text-secondary); line-height: 1.5; }
 .profile-card form { display: grid; gap: 16px; }
 .profile-card__field { display: grid; gap: 7px; color: var(--ob-text); font-size: .91rem; font-weight: 700; }
-.profile-card__field input:focus-visible, .profile-card__file-button:focus-within, .profile-card button:focus-visible { outline: 3px solid var(--ob-accent); outline-offset: 2px; }
+.profile-card__file-button:has(input:focus-visible) { outline: 3px solid var(--ob-accent); outline-offset: 2px; }
 .profile-card__submit { justify-self: start; min-height: 43px; padding: 9px 16px; border: 0; border-radius: var(--radius-sm); background: var(--ob-accent); color: #fff; font: inherit; font-weight: 750; cursor: pointer; }
 .profile-card__submit:disabled, .profile-card__text-button:disabled { opacity: .55; cursor: default; }
 .profile-card__photo-row { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface-muted); }

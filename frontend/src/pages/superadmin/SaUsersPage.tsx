@@ -90,13 +90,13 @@ export default function SaUsersPage() {
         { key: 'organization', label: t('directory.organization'), value: (user) => user.organization_name ?? '' },
         { key: 'role', label: t('admin.users.columns.role'), value: (user) => t(`directory.roles.${user.role}`) },
       ]}>
-      {(visible) => <table className="admin-table"><thead><tr>
+      {(visible) => <table className="admin-table admin-table--records"><thead><tr>
         <th>{t('admin.users.columns.fullName')}</th><th>{t('admin.users.columns.email')}</th><th>{t('admin.users.columns.role')}</th><th>{t('directory.organization')}</th><th>{t('adminAccess.title')}</th><th>{t('directory.status')}</th><th />
       </tr></thead><tbody>{visible.map((user) => <tr key={user.id}>
-        <td>{user.full_name}</td><td>{user.email}</td><td>{t(`directory.roles.${user.role}`)}</td>
-        <td>{user.organization_id ? <Link to={`/sa/organizations/${user.organization_id}`}>{user.organization_name}</Link> : t('directory.platform')}</td>
-        <td>{user.role === 'org_admin' ? (user.admin_modules ?? ['attendance', 'tv', 'queues']).map((module) => t(`adminAccess.${module}`)).join(' · ') || t('adminAccess.none') : '—'}</td>
-        <td><StatusBadge tone={user.is_active && !user.deleted_at ? 'success' : 'neutral'} label={t(user.deleted_at ? 'crud.archived' : user.is_active ? 'admin.users.active' : 'admin.users.inactive')} /></td>
+        <td data-field={t('admin.users.columns.fullName')}>{user.full_name}</td><td data-field={t('admin.users.columns.email')}>{user.email}</td><td data-field={t('admin.users.columns.role')}>{t(`directory.roles.${user.role}`)}</td>
+        <td data-field={t('directory.organization')}>{user.organization_id ? <Link to={`/sa/organizations/${user.organization_id}`}>{user.organization_name}</Link> : t('directory.platform')}</td>
+        <td data-field={t('adminAccess.title')}>{user.role === 'org_admin' ? (user.admin_modules ?? ['attendance', 'tv', 'queues']).map((module) => t(`adminAccess.${module}`)).join(' · ') || t('adminAccess.none') : '—'}</td>
+        <td data-field={t('directory.status')}><StatusBadge tone={user.is_active && !user.deleted_at ? 'success' : 'neutral'} label={t(user.deleted_at ? 'crud.archived' : user.is_active ? 'admin.users.active' : 'admin.users.inactive')} /></td>
         <td className="admin-table__actions">{user.role !== 'superadmin' && (user.deleted_at ?
           <button type="button" onClick={() => void restoreUser(user)}>{t('crud.restore')}</button> : <>
             <button type="button" onClick={() => setEditing(user)}>{t('admin.common.edit')}</button>

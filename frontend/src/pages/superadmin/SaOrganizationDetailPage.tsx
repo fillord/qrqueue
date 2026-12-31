@@ -59,10 +59,20 @@ export default function SaOrganizationDetailPage() {
       </div>
     </div>
     {!archived && <TermsForm key={JSON.stringify([id,org.plan,org.hr_enabled,org.subscription_status,org.subscription_ends_at,org.limit_overrides,org.feature_overrides])} org={org} save={save} />}
+    {!archived && <>
+      <details className="dashboard-detail-panel" onToggle={e => setTv(e.currentTarget.open)}>
+        <summary>{t('admin.nav.tvScreens')}</summary>
+        {tv && <Suspense fallback={<div className="spinner" />}><AdminTvScreensPage organizationId={id} /></Suspense>}
+      </details>
+      <details className="dashboard-detail-panel" onToggle={e => setSignage(e.currentTarget.open)}>
+        <summary>{t('admin.nav.signage')}</summary>
+        {signage && <Suspense fallback={<div className="spinner" />}><AdminSignagePage organizationId={id} /></Suspense>}
+      </details>
+    </>}
     <section className="cp-card">
       <div className="cp-line"><h2>{t('control.users')} · {org.users.length}</h2>
         {!archived && <button onClick={() => manage('new')}>+ {t('control.add')}</button>}</div>
-      <div className="cp-scroll"><table><tbody>
+      <div className="cp-scroll"><table className="admin-table--records"><tbody>
         {org.users.map(person => {
           const path = url + '/users/' + person.id
           return <tr key={person.id}>
@@ -84,14 +94,6 @@ export default function SaOrganizationDetailPage() {
       <Link to={'/sa/audit-logs?organization_id=' + id}>{t('admin.saOrganizations.detail.auditLogs')}</Link>
       {!archived && <button className="cp-red" onClick={() => confirm('')}>{t('control.delete')}</button>}
     </div>
-    {!archived && <Suspense fallback={<div className="spinner" />}>
-      <details className="dashboard-detail-panel" onToggle={e => setTv(e.currentTarget.open)}>
-        <summary>{t('admin.nav.tvScreens')}</summary>{tv && <AdminTvScreensPage organizationId={id} />}
-      </details>
-      <details className="dashboard-detail-panel" onToggle={e => setSignage(e.currentTarget.open)}>
-        <summary>{t('admin.nav.signage')}</summary>{signage && <AdminSignagePage organizationId={id} />}
-      </details>
-    </Suspense>}
     {editing && <OrganizationEditModal initial={org} onSubmit={save} onClose={() => edit(false)} />}
     {user && <UserFormModal organizations={[org]} initial={user === 'new' ? undefined : { ...user, organization_name: org.name }}
       onSubmit={values => change(user === 'new' ? apiPost(url + '/users', values) : apiPatch(url + '/users/' + user.id, values))}

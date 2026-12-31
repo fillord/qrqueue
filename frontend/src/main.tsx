@@ -5,6 +5,7 @@ import App from './app/App'
 import './styles/global.css'
 import './styles/care-theme.css'
 import './styles/surfaces.css'
+import './styles/controls.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) {

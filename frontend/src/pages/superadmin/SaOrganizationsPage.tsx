@@ -125,7 +125,7 @@ export default function SaOrganizationsPage() {
             { key: 'plan', label: t('admin.saOrganizations.columns.plan'), value: (item) => t(`admin.saOrganizations.plan.${item.plan}`) },
           ]}
         >{(visible) => (
-        <table className="admin-table">
+        <table className="admin-table admin-table--records">
           <thead>
             <tr>
               <th>{t('admin.saOrganizations.columns.name')}</th>
@@ -139,22 +139,22 @@ export default function SaOrganizationsPage() {
           <tbody>
             {visible.map((org) => (
               <tr key={org.id}>
-                <td>
+                <td data-field={t('admin.saOrganizations.columns.name')}>
                   <Link to={`/sa/organizations/${org.id}`}>{org.name}</Link>
                 </td>
-                <td>
+                <td data-field={t('admin.saOrganizations.columns.slug')}>
                   <code>{org.slug}</code>
                 </td>
-                <td>{t(`admin.saOrganizations.plan.${org.plan}`)}
+                <td data-field={t('admin.saOrganizations.columns.plan')}>{t(`admin.saOrganizations.plan.${org.plan}`)}
                   <div className="ob-plan-status">{t('billing.' + subscriptionStatus(org))}</div>
                 </td>
-                <td>
+                <td data-field={t('admin.saOrganizations.columns.status')}>
                   <StatusBadge
                     tone={org.is_active && !org.deleted_at ? 'success' : 'neutral'}
                     label={t(org.deleted_at ? 'crud.archived' : org.is_active ? 'admin.users.active' : 'admin.users.inactive')}
                   />
                 </td>
-                <td>
+                <td data-field={t('ob.hr')}>
                   <button type="button" role="switch" className="ob-hr-switch"
                     aria-label={t('ob.hr') + ' · ' + org.name}
                     aria-checked={org.hr_enabled === true}

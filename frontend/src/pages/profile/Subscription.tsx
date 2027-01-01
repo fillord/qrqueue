@@ -30,7 +30,7 @@ export default function Subscription() {
       return <div key={key}><div className="cp-line">{t(resourceLabel(key))}<b>{used} / {max ?? '∞'}</b></div>
         <progress aria-label={t(resourceLabel(key))} max={max || 1} value={max === null ? 0 : max === 0 ? 1 : used} /></div>
     })}</div>
-    <div className="cp-actions">{modules.filter(k => data.features[flag(k)]).map(k => <span key={k} className="cp-tag">{t('control.' + k)}</span>)}
+    <div className="cp-actions">{modules.filter(k => data.features[flag(k)]).map(k => <span key={k} className="cp-tag">{t(k === 'online_booking' ? 'booking.title' : 'control.' + k)}</span>)}
       {data.hr_enabled && <span className="cp-tag">{t('control.hr')}</span>}</div>
   </section>
 }

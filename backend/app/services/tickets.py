@@ -144,6 +144,7 @@ async def create_ticket(
     note: str | None = None,
     now: datetime | None = None,
     commit: bool = True,
+    booking_admission: bool = False,
 ) -> Ticket:
     require_subscription(organization)
     # Client first serializes the organization-wide active-ticket limit
@@ -152,12 +153,16 @@ async def create_ticket(
     await _lock_queues(db, queue.id)
     now = now or utcnow()
 
-    if not organization.is_active or not queue.is_active or queue.status == QueueStatus.closed:
+    if booking_admission and (not queue.booking_enabled or queue.deleted_at):
+        raise ServiceError("queue_unavailable", 422)
+    scheduled_break = booking_admission and queue.schedule_open is False
+    if not organization.is_active or not queue.is_active or (queue.status == QueueStatus.closed and not scheduled_break):
         raise ServiceError("queue_closed", 422)
     if queue.status == QueueStatus.paused:
         raise ServiceError("queue_paused", 422)
     today = local_date(organization.timezone, now)
-    if not await within_schedule(db, queue, today, now, organization.timezone):
+    # Bookings have their own 30-minute grace period. Explicit pauses and closures still apply.
+    if not booking_admission and not await within_schedule(db, queue, today, now, organization.timezone):
         raise ServiceError("outside_schedule", 422)
     issued_today = queue.last_ticket_number if queue.counter_date == today else 0
     if queue.daily_ticket_limit is not None and issued_today >= queue.daily_ticket_limit:
@@ -177,6 +182,7 @@ async def create_ticket(
         display_number=display_number,
         status=TicketStatus.waiting,
         source=source,
+        priority=int(booking_admission),
         transferred_from=transferred_from,
         # NOW() is fixed at transaction start, which can predate waiting for
         # the queue lock. Record actual insertion time after numbering.

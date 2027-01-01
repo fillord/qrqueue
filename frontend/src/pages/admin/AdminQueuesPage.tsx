@@ -9,6 +9,7 @@ import type { AdminQueue, QueueStatus } from '../../api/types'
 import ToastStack from '../../components/ToastStack'
 import { useToasts } from '../../hooks/useToasts'
 import { apiErrorMessage } from '../../lib/apiError'
+import BookingSettings from '../booking/BookingSettings'
 import QueueFormModal from './QueueFormModal'
 
 const STATUS_TONE: Record<QueueStatus, 'success' | 'warning' | 'danger'> = {
@@ -102,6 +103,7 @@ export default function AdminQueuesPage() {
           <button type="button" data-assistant-tour="create-queue" onClick={() => setEditing('new')}>{t('admin.queues.create')}</button>
         </div>
       </div>
+      {queues && <BookingSettings key={queues.map(q => q.id).join()} />}
 
       {queues === null ? (
         loadError ? null : <div className="spinner" aria-hidden="true" />

@@ -26,14 +26,15 @@ class Entitlements:
     telegram_digest: bool
     qr_poster: bool
     tv_voice_studio: bool
+    online_booking: bool
     hr_enabled: bool = False
     has_custom_overrides: bool = False
 
 
 PLANS = {
-    Plan.basic: Entitlements(3, 5, 1, 5, False, False, False, False, False, False),
-    Plan.pro: Entitlements(15, 25, 5, 25, True, True, True, True, True, True),
-    Plan.enterprise: Entitlements(None, None, None, None, True, True, True, True, True, True),
+    Plan.basic: Entitlements(3, 5, 1, 5, False, False, False, False, False, False, False),
+    Plan.pro: Entitlements(15, 25, 5, 25, True, True, True, True, True, True, True),
+    Plan.enterprise: Entitlements(None, None, None, None, True, True, True, True, True, True, True),
 }
 # Legacy plan identifier, independent of a trial's expiration date.
 PLANS[Plan.trial] = PLANS[Plan.pro]
@@ -107,6 +108,6 @@ async def usage(db, org):
                 has_custom_overrides=plan.has_custom_overrides, hr_enabled=plan.hr_enabled,
                 subscription_status=effective_status(org), trial_ends_at=org.trial_ends_at,
                 limits={k: v for k, v in vars(plan).items() if k.startswith("max_")},
-                features={k: getattr(plan, k) for k in ("custom_branding", "kiosk_enabled", "advanced_analytics", "telegram_digest", "qr_poster", "tv_voice_studio")},
+                features={k: getattr(plan, k) for k in ("custom_branding", "kiosk_enabled", "advanced_analytics", "telegram_digest", "qr_poster", "tv_voice_studio", "online_booking")},
                 usage=dict(counts), digest_enabled=org.digest_enabled, digest_chat_id=org.digest_chat_id,
                 digest_time=org.digest_time)

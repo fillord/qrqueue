@@ -2,6 +2,7 @@ from app.models.announcement import Announcement, AnnouncementRead
 from app.models.trial_request import TrialRequest
 from app.models.audit_log import AuditLog
 from app.models.base import Base
+from app.models.booking import Booking
 from app.models.cabinet import Cabinet, CabinetOperator
 from app.models.department import Department, DepartmentScheduleItem
 from app.models.client import Client, PushSubscription
@@ -22,6 +23,7 @@ __all__ = [
     "Organization",
     "User",
     "UserProfilePhoto",
+    "Booking",
     "Queue",
     "QueueSchedule",
     "Cabinet",

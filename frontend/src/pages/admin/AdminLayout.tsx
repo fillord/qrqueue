@@ -17,6 +17,7 @@ const groups = [
     [
       ['/admin/problems', 'admin.nav.problems'],
       ['/admin/queues', 'admin.nav.queues'],
+      ['/admin/bookings', 'booking.title'],
       ['/admin/queue-kiosks', 'queueKiosk.title'],
       ['/admin/cabinets', 'admin.nav.cabinets'],
       ['/admin/users', 'admin.nav.staff'],

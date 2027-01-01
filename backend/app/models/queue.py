@@ -29,6 +29,10 @@ class Queue(UUIDPkMixin, Base):
     presence_timeout_min: Mapped[int] = mapped_column(
         Integer, nullable=False, default=lambda: settings.presence_timeout_minutes
     )
+    booking_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    booking_slot_minutes: Mapped[int] = mapped_column(Integer, default=15, server_default="15")
+    booking_max_per_slot: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    booking_horizon_days: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
     daily_ticket_limit: Mapped[int | None] = mapped_column(Integer, nullable=True)
     last_ticket_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     counter_date: Mapped[date] = mapped_column(Date, nullable=False)

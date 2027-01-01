@@ -15,7 +15,7 @@ export function adminPathAllowed(user: Principal, path: string): boolean {
   if (user.role !== 'org_admin') return true
   if (path === '/profile' || path === '/admin/access') return true
   if (/^\/admin\/attendance(\/|$)/.test(path)) return user.hr_enabled !== false && hasModule(user, 'attendance')
-  if (/^\/admin\/(queues|queue-kiosks|cabinets|users|daily-report|analytics)(\/|$)/.test(path)) return hasModule(user, 'queues')
+  if (/^\/admin\/(bookings|queues|queue-kiosks|cabinets|users|daily-report|analytics)(\/|$)/.test(path)) return hasModule(user, 'queues')
   if (path === '/admin/tv-screens' || path.startsWith('/tv/preview/')) return hasModule(user, 'tv') || hasModule(user, 'queues')
   if (path === '/admin/signage') return hasModule(user, 'tv')
   return isFullAdmin(user)

@@ -27,7 +27,7 @@ def admin_api_modules(path: str, method: str) -> tuple[str, ...] | None:
     section = path.removeprefix("/api/admin/").split("/")[0]
     if path == "/api/admin/organization/qr-poster":
         return ("queues",)
-    if section in {"queues", "cabinets", "users", "queue-kiosks", "daily-report", "daily-report.xlsx", "analytics"}:
+    if section in {"bookings", "queues", "cabinets", "users", "queue-kiosks", "daily-report", "daily-report.xlsx", "analytics"}:
         return ("queues",)
     if section in {"departments", "tv-media"}:
         return ("tv",)
@@ -50,7 +50,7 @@ def admin_page_allowed(user, path: str) -> bool:
     if path.startswith("/admin/attendance"):
         return has_module(user, "attendance")
     section = path.removeprefix("/admin/").split("/")[0]
-    if section in {"queues", "cabinets", "users", "queue-kiosks", "daily-report", "analytics"}:
+    if section in {"bookings", "queues", "cabinets", "users", "queue-kiosks", "daily-report", "analytics"}:
         return has_module(user, "queues")
     if section == "tv-screens" or path.startswith("/tv/preview/"):
         return has_module(user, "tv") or has_module(user, "queues")

@@ -17,6 +17,9 @@ const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
 const QrPosterPage = lazy(() => import('../pages/admin/QrPosterPage'))
 const AdminOrganizationPage = lazy(() => import('../pages/admin/AdminOrganizationPage'))
 const AdminQueueSchedulePage = lazy(() => import('../pages/admin/AdminQueueSchedulePage'))
+const BookingPage = lazy(() => import('../pages/booking/BookingPage'))
+const BookingPass = lazy(() => import('../pages/booking/BookingPass'))
+const AdminBookings = lazy(() => import('../pages/booking/AdminBookings'))
 const AdminQueuesPage = lazy(() => import('../pages/admin/AdminQueuesPage'))
 const AdminTvScreensPage = lazy(() => import('../pages/admin/AdminTvScreensPage'))
 const AdminUsersPage = lazy(() => import('../pages/admin/AdminUsersPage'))
@@ -65,6 +68,8 @@ export default function AppRouter() {
           }
         />
         <Route path="/attendance/kiosk" element={<AttendanceKioskPage />} />
+        <Route path="/book/:orgSlug" element={<BookingPage />} />
+        <Route path="/book/b/:bookingId" element={<BookingPass />} />
         <Route path="/kiosk" element={<QueueKioskPage />} />
 
         <Route element={<Layout />}>
@@ -123,6 +128,7 @@ export default function AppRouter() {
             <Route path="audit-logs" element={<AdminAuditLogPage />} />
             <Route path="organization/qr-poster" element={<QrPosterPage />} />
             <Route path="organization" element={<AdminOrganizationPage />} />
+            <Route path="bookings" element={<AdminBookings />} />
             <Route path="queues" element={<AdminQueuesPage />} />
             <Route path="queue-kiosks" element={<AdminQueueKiosksPage />} />
             <Route path="queues/:id/schedule" element={<AdminQueueSchedulePage />} />

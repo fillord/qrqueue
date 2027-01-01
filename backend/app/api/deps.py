@@ -79,6 +79,10 @@ def require_role(*roles: str):
 
 async def current_admin(request: Request, user: User = Depends(current_user)) -> User:
     from app.permissions import admin_api_modules, full_admin, has_module
+    # Registrars may admit a named booking, never list, cancel or configure bookings.
+    if (user.role == UserRole.registrar and request.method == "POST"
+            and request.scope["path"] == f"/api/admin/bookings/{request.path_params.get('booking_id')}/check-in"):
+        return user
     if user.role not in (UserRole.org_admin, UserRole.superadmin):
         raise HTTPException(status_code=403, detail="Not enough permissions")
     if user.role == UserRole.superadmin:

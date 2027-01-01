@@ -34,6 +34,7 @@ from app.services.scan import ScanError
 from app.services.scan import scan as scan_service
 from app.services.scan import queue_options
 from app.services.hall_scan import hall_queues
+from app.services.qr_poster import PREFIX as POSTER_PREFIX, resolve_poster
 from app.services.qr_tokens import QRTokenError, issue_selection, verify_screen
 from app.services.rate_limit import client_ip, enforce_rate_limit
 from app.services.tickets import build_ticket_detail
@@ -62,6 +63,10 @@ async def scan_options_route(
         redis, scope="scan_options", key=client_ip(request), limit=settings.rate_limit_scan_per_minute
     )
     try:
+        if payload.token.startswith(POSTER_PREFIX):
+            org, queues = await resolve_poster(db, payload.token)
+            return {"organization_name": org.name, **org.public_brand, "selection_token": payload.token,
+                    "queues": await queue_options(db, queues, org, utcnow())}
         screen_id = verify_screen(payload.token)
     except QRTokenError as exc:
         raise HTTPException(status_code=422, detail={"code": exc.reason})

@@ -14,6 +14,7 @@ from app.models.queue import Queue
 from app.models.ticket import Ticket
 from app.models.tv_screen import TVScreen
 from app.services.hall_scan import hall_queues
+from app.services.qr_poster import PREFIX as POSTER_PREFIX, resolve_poster
 from app.services.geo import haversine_m
 from app.services.queue_availability import within_schedule
 from app.services.qr_tokens import QRTokenError, verify, verify_selection
@@ -90,20 +91,20 @@ async def scan(
 ) -> Ticket:
     now = now or utcnow()
 
-    # 1. signature, nbf, exp
     try:
         if selected_queue_id is None:
             queue_id = verify(token, now)
         else:
-            screen_id = verify_selection(token, now)
+            if token.startswith(POSTER_PREFIX):
+                _, eligible = await resolve_poster(db, token)
+            else:
+                screen = await db.get(TVScreen, verify_selection(token, now))
+                eligible = await hall_queues(db, screen) if screen else []
+            if selected_queue_id not in {item.id for item in eligible}:
+                raise ScanError("queue_unavailable")
+            queue_id = selected_queue_id
     except QRTokenError as exc:
-        raise ScanError(exc.reason)
-
-    if selected_queue_id is not None:
-        screen = await db.get(TVScreen, screen_id)
-        if screen is None or selected_queue_id not in {queue.id for queue in await hall_queues(db, screen)}:
-            raise ScanError("queue_unavailable")
-        queue_id = selected_queue_id
+        raise ScanError(exc.reason) from exc
 
     queue = await db.get(Queue, queue_id)
     if queue is None or queue.deleted_at is not None:

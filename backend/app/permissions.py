@@ -25,6 +25,8 @@ def admin_api_modules(path: str, method: str) -> tuple[str, ...] | None:
     if not path.startswith("/api/admin/"):
         return ()
     section = path.removeprefix("/api/admin/").split("/")[0]
+    if path == "/api/admin/organization/qr-poster":
+        return ("queues",)
     if section in {"queues", "cabinets", "users", "queue-kiosks", "daily-report", "daily-report.xlsx", "analytics"}:
         return ("queues",)
     if section in {"departments", "tv-media"}:

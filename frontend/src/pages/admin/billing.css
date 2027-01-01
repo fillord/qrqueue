@@ -47,3 +47,7 @@
   .ob-bill-fields { grid-template-columns: 1fr; }
   .ob-bill-meters { gap: 6px; font-size: 12px; }
 }
+
+.poster-entry { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.poster-entry h1 { margin: 0; }
+.poster-entry a { color: var(--ob-accent); background: white; border-radius: 12px; font-weight: 600; font-size: 15px; text-decoration: none; padding: 13px 18px; }

@@ -1,23 +1,7 @@
-import QRCode from 'qrcode'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import VectorQr from '../../components/VectorQr'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { KioskReceipt } from '../../api/queueKiosk'
-
-function ReceiptCode({ url }: { url: string }) {
-  const { size, path } = useMemo(() => {
-    const { modules } = QRCode.create(url, { errorCorrectionLevel: 'L' })
-    const rows = []
-    for (let y = 0; y < modules.size; y++) {
-      for (let x = 0; x < modules.size; x++) {
-        if (modules.get(y, x)) rows.push(`M${x + 4} ${y + 4}h1v1h-1z`)
-      }
-    }
-    return { size: modules.size + 8, path: rows.join('') }
-  }, [url])
-  return <svg viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges">
-    <path d={path} fill="#000" />
-  </svg>
-}
 
 export default function ThermalReceipt({ receipt, width, language }: {
   receipt: KioskReceipt; width: 58 | 80; language?: string
@@ -40,7 +24,7 @@ export default function ThermalReceipt({ receipt, width, language }: {
     <strong>{receipt.display_number}</strong>
     <p>{new Date(receipt.created_at).toLocaleString(locale, { timeZone: receipt.timezone })}</p>
     <p>{t('queueKiosk.ahead', { count: receipt.ahead })}</p>
-    <ReceiptCode url={url.href} />
+    <VectorQr url={url.href} />
     <p>{t('queueKiosk.track')}</p>
     <hr />
   </article>

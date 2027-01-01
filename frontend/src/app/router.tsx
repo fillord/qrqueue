@@ -14,6 +14,7 @@ const AdminAccessPage = lazy(() => import('../pages/admin/AdminAccessPage'))
 const AdminProblemsPage = lazy(() => import('../pages/admin/AdminProblemsPage'))
 const AdminDailyReportPage = lazy(() => import('../pages/admin/AdminDailyReportPage'))
 const AdminLayout = lazy(() => import('../pages/admin/AdminLayout'))
+const QrPosterPage = lazy(() => import('../pages/admin/QrPosterPage'))
 const AdminOrganizationPage = lazy(() => import('../pages/admin/AdminOrganizationPage'))
 const AdminQueueSchedulePage = lazy(() => import('../pages/admin/AdminQueueSchedulePage'))
 const AdminQueuesPage = lazy(() => import('../pages/admin/AdminQueuesPage'))
@@ -120,6 +121,7 @@ export default function AppRouter() {
             <Route path="daily-report" element={<AdminDailyReportPage />} />
             <Route path="analytics" element={<AdminAnalyticsPage />} />
             <Route path="audit-logs" element={<AdminAuditLogPage />} />
+            <Route path="organization/qr-poster" element={<QrPosterPage />} />
             <Route path="organization" element={<AdminOrganizationPage />} />
             <Route path="queues" element={<AdminQueuesPage />} />
             <Route path="queue-kiosks" element={<AdminQueueKiosksPage />} />

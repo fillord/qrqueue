@@ -7,7 +7,30 @@
     "unavailable": "Notifications unavailable. Keep your ticket open.",
     "window": "Window"
   },
+  "poster": {
+    "title": "Printable QR poster",
+    "locked": "QR posters are unavailable on your current plan.",
+    "size": "Paper size",
+    "target": "QR destination",
+    "all": "All queues in the organization",
+    "language": "Poster language",
+    "print": "Download / Print PDF",
+    "preview": "Preview",
+    "heading": "Electronic queue",
+    "camera": "Point your camera",
+    "choose": "Choose a service",
+    "track": "Track your queue on your phone",
+    "empty": "No active queues",
+    "voice": "Voice announcements",
+    "order": "Kazakh first, then Russian",
+    "hint": "The link works while this module is enabled.",
+    "confirm": "Confirm your service"
+  },
   "control": {
+    "qr_poster": "QR poster (A4/A5 PDF)",
+    "tv_voice_studio": "Studio TV voice (KK + RU)",
+    "override": "Overridden",
+
     "cabinets": "Rooms",
     "operators": "Users",
     "custom_branding": "Branding",

@@ -1,6 +1,7 @@
 import i18n from 'i18next'
 import { useEffect, useRef } from 'react'
 
+import { StudioVoice, type StudioMode } from '../lib/studioVoice'
 import type { TvState } from '../api/types'
 
 const SPEECH_LANG: Record<TvState['language'], string> = {
@@ -21,12 +22,13 @@ function spokenCabinet(label: string): string {
   return trimmed.match(/(?:^|[\s№#])(\d+(?:[-/]\d+)?[A-Za-zА-Яа-я]?)$/)?.[1] ?? trimmed
 }
 
-export function speakTvAnnouncement(text: string, language: TvState['language'], voiceUri = ''): void {
+export function speakTvAnnouncement(text: string, language: TvState['language'], voiceUri = '', done?: () => void): void {
   if (!('speechSynthesis' in window)) return
   // Some TV speech engines read punctuation literally ("comma", "period").
   const spokenText = text.replace(/[,.!?;:]+/g, ' ').replace(/\s+/g, ' ').trim()
   const utterance = new SpeechSynthesisUtterance(spokenText)
   utterance.lang = SPEECH_LANG[language]
+  if (done) utterance.onend = utterance.onerror = done
   // Leave the system default untouched unless the user selected a voice.
   // Some TV browsers list voices that cannot actually play on that device.
   if (voiceUri) {
@@ -38,11 +40,27 @@ export function speakTvAnnouncement(text: string, language: TvState['language'],
   synth.speak(utterance)
 }
 
-export function useTvAnnouncer(state: TvState | null, enabled: boolean, voiceUri = ''): void {
+export function useTvAnnouncer(state: TvState | null, enabled: boolean, voiceUri = '', mode: StudioMode = 'both') {
+  const studio = useRef<StudioVoice | null>(null)
+  const available = !!state?.tv_voice_studio
+  function player() { return studio.current ??= new StudioVoice() }
+  useEffect(() => {
+    if (!available || !enabled) return
+    const unlock = () => player().unlock()
+    window.addEventListener('pointerdown', unlock)
+    window.addEventListener('keydown', unlock)
+    return () => {
+      window.removeEventListener('pointerdown', unlock)
+      window.removeEventListener('keydown', unlock)
+      studio.current?.close()
+      studio.current = null
+    }
+  }, [available, enabled])
+
   const previousRef = useRef<Map<string, number> | null>(null)
 
   useEffect(() => {
-    if (!state) return
+    if (!state) { previousRef.current = null; return }
 
     const previous = previousRef.current
     const calls = state.queues.flatMap((q) => q.active_calls)
@@ -58,11 +76,23 @@ export function useTvAnnouncer(state: TvState | null, enabled: boolean, voiceUri
                 cabinet: spokenCabinet(call.cabinet_label),
               })
             : t('tv.announce.called', { number: call.display_number })
-          speakTvAnnouncement(text, state.language, voiceUri)
+          if (state.tv_voice_studio) {
+            void player().enqueue(call, mode, done => speakTvAnnouncement(text, state.language, voiceUri, done))
+          } else speakTvAnnouncement(text, state.language, voiceUri)
         }
       }
     }
 
     previousRef.current = current
-  }, [state, enabled, voiceUri])
+  }, [state, enabled, voiceUri, mode])
+
+  return {
+    unlock: () => { if (available) player().unlock() },
+    preview: () => {
+      if (!state || !available || !enabled) return
+      const text = i18n.getFixedT(state.language)('tv.announce.calledWithCabinet', { number: 'A042', cabinet: '104' })
+      void player().enqueue({ display_number: 'A-042', cabinet_label: '104' }, mode,
+        done => speakTvAnnouncement(text, state.language, voiceUri, done))
+    },
+  }
 }

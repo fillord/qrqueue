@@ -74,10 +74,10 @@ export default function TermsForm({ org, save }: { org: Control; save: (data: Pa
       <h2>{t('control.modules')}</h2>
       {modules.map(k => <div className="cp-line cp-module" key={k}>
         <span>{t('control.' + k)}</span>
-        <button className="cp-base" type="button" disabled={features[k] == null} onClick={() => setFeatures({ ...features, [k]: null })}>
-          {t('control.base')}{features[k] != null && ' ↺'}
+        <button className="cp-base" type="button" title={t('control.base')} disabled={features[k] == null} onClick={() => setFeatures({ ...features, [k]: null })}>
+          {features[k] == null ? t('control.base') : t('control.override') + ' ↺'}
         </button>
-        <input type="checkbox" role="switch" aria-label={t('control.' + k)} checked={features[k] ?? base[flag(k)]}
+        <input type="checkbox" role="switch" aria-label={t('control.' + k)} checked={features[k] ?? base[flag(k)] ?? false}
           onChange={e => setFeatures({ ...features, [k]: e.target.checked })} />
       </div>)}
       <div className="cp-line cp-module"><b>{t('control.hr')}</b>

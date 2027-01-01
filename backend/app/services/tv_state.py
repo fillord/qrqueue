@@ -9,6 +9,7 @@ from app.models.cabinet import Cabinet
 from app.models.department import Department, DepartmentScheduleItem
 from app.models.enums import TicketStatus
 from app.models.organization import Organization
+from app.plans import get_effective_entitlements
 from app.models.queue import Queue
 from app.models.ticket import Ticket
 from app.models.tv_screen import TVScreen
@@ -145,6 +146,7 @@ async def build_tv_state(db: AsyncSession, screen: TVScreen) -> dict:
         "organization_name": organization.name if organization else "",
         **(organization.public_brand if organization else {"logo_url": None, "brand_color": None}),
         "language": screen.language,
+        "tv_voice_studio": bool(organization and get_effective_entitlements(organization).tv_voice_studio),
         # True signal for "can this screen show a QR at all" — deliberately
         # not derived from len(queues_out), which can be 1 for a hall screen
         # that currently has only one active queue and would otherwise look

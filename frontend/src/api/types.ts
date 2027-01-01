@@ -245,6 +245,7 @@ export interface TvRecentCall {
 }
 
 export interface TvState {
+  tv_voice_studio?: boolean
   organization_name: string
   logo_url: string | null
   brand_color: string | null

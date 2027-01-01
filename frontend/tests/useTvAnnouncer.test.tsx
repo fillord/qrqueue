@@ -54,3 +54,15 @@ it('uses a specific voice only when it was selected on the TV', () => {
   rerender({ value: state([call('1'), call('2')]) })
   expect(speak.mock.calls[0][0].voice).toBe(selectedVoice)
 })
+
+it('does not fetch audio assets on the basic voice path', () => {
+  const fetch = vi.fn(), speak = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  vi.stubGlobal('speechSynthesis', { speak })
+  vi.stubGlobal('SpeechSynthesisUtterance', class {})
+  const { rerender } = renderHook(({ calls }) => useTvAnnouncer({ ...state(calls), tv_voice_studio: false }, true),
+    { initialProps: { calls: [call('1')] } })
+  rerender({ calls: [call('1'), call('2')] })
+  expect(speak).toHaveBeenCalledOnce()
+  expect(fetch).not.toHaveBeenCalled()
+})

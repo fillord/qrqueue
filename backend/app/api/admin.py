@@ -45,6 +45,7 @@ from app.services.cabinets import (
 )
 from app.services.organizations import update_organization
 from app.services.qr_tokens import issue_batch
+from app.services.qr_poster import active_services, poster_token
 from app.services.queues import (
     archive_queue,
     create_queue,
@@ -195,6 +196,16 @@ async def test_digest(payload: DigestSettings | None = None, db: AsyncSession = 
     org = await _get_organization(db, organization_id)
     await digests.send(db, org, payload.digest_chat_id if payload else org.digest_chat_id, local_date(org.timezone))
     return {"ok": True}
+
+
+@router.get("/organization/qr-poster")
+async def qr_poster(db: AsyncSession = Depends(get_db), actor: User = Depends(current_admin),
+                    organization_id: uuid.UUID = Depends(current_organization_id)):
+    org = await _get_organization(db, organization_id)
+    require_feature(org, "qr_poster")
+    queues = await active_services(db, org.id)
+    return {"name": org.name, **org.public_brand, "token": poster_token(org.id),
+            "queues": [{"id": q.id, "name": q.name, "token": poster_token(org.id, q.id)} for q in queues]}
 
 
 @router.get("/organization", response_model=OrganizationOut)

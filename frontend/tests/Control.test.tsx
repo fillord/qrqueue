@@ -12,7 +12,7 @@ vi.mock('../src/app/AuthContext', () => ({
   useAuth: () => ({ user: { role: 'org_admin', full_name: 'Admin', email: 'admin@example.com' } }),
 }))
 const limits = { max_cabinets: 5, max_operators: 5, max_tv_screens: 1, max_queues: 3 }
-const features = { custom_branding: true, kiosk_enabled: false, advanced_analytics: false, telegram_digest: false }
+const features = { qr_poster: true, tv_voice_studio: true, custom_branding: true, kiosk_enabled: false, advanced_analytics: false, telegram_digest: false }
 const org = {
   plan: 'basic', subscription_status: 'active', subscription_ends_at: null,
   usage: { queues: 2, cabinets: 1, operators: 3, tv_screens: 0 },
@@ -44,6 +44,8 @@ it('shows all four meters and warns before expiration in profile', async () => {
   render(<MemoryRouter><ProfilePage /></MemoryRouter>)
   await screen.findByText('Индивидуальные условия')
   screen.getByText('Учёт времени HR')
+  screen.getByText('QR-стенд (A4/A5 PDF)')
+  screen.getByText('Дикторская озвучка ТВ (KK + RU)')
   screen.getByText(/менее чем через неделю/)
   expect(screen.getAllByRole('progressbar')).toHaveLength(4)
 })
@@ -93,5 +95,19 @@ it('can make a subscription perpetual and revert custom limits', async () => {
   fireEvent.click(screen.getByText('Сохранить'))
   await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
     limit_overrides: null, subscription_ends_at: null, subscription_status: 'active',
+  })))
+})
+
+it('lets SA override both poster and voice, then restore the poster default', async () => {
+  const save = vi.fn()
+  render(<TermsForm org={org} save={save} />)
+  const poster = screen.getByRole('switch', { name: /QR-стенд/ })
+  fireEvent.click(poster)
+  fireEvent.click(screen.getByText(/Переопределено/))
+  expect((poster as HTMLInputElement).checked).toBe(true)
+  fireEvent.click(screen.getByRole('switch', { name: /Дикторская озвучка/ }))
+  fireEvent.click(screen.getByText('Сохранить'))
+  await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+    feature_overrides: { qr_poster: null, tv_voice_studio: false },
   })))
 })

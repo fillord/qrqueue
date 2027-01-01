@@ -116,3 +116,19 @@ html:has(.ob-tv), body:has(.ob-tv) { overflow: hidden; }
 .ob-tv :is(.tv-spotlight__label,.tv-spotlight__number,.tv-spotlight__queue) { color: white; text-shadow: none; }
 .ob-tv .tv-spotlight__cabinet { color: var(--ob-accent-dark); background: transparent; }
 .board-preview { border-radius: 40px; font-size: 1.1vw; padding: .45vw 1vw; background: #303034; }
+
+.board-controls .tv-screen__voice-menu {
+  width: min(380px, 80vw); padding: 20px; border-radius: 18px; background: white;
+  border: 0; font-size: 17px; box-shadow: 0 12px 32px #0003;
+}
+.board-controls .tv-screen__voice-menu small { color: #57575f; font-size: 14px; }
+.board-controls .tv-screen__voice-menu button { border: 0; border-radius: 10px; color: var(--ob-text); background: var(--ob-op-canvas); font: 600 15px var(--ob-font); cursor: pointer; }
+.board-controls .tv-screen__voice-menu button:disabled { opacity: .5; cursor: default; }
+.studio-options { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 5px; }
+.board-controls .studio-options button[aria-pressed=true] { background: var(--ob-text); color: white; }
+.board-controls .tv-screen__voice-menu:has(.studio-options) {
+  position: fixed; top: 8vh; right: 24vw; padding: 12px 16px; gap: 8px; transform-origin: right top;
+}
+@media (max-height: 850px) {
+  .board-controls .tv-screen__voice-menu:has(.studio-options) { transform: scale(.8); }
+}

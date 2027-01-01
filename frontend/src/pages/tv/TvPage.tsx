@@ -8,6 +8,7 @@ import { getTvQrBatch } from '../../api/tv'
 import type { QrBatch, TvActiveCall, TvQueueState, TvRecentCall, TvState } from '../../api/types'
 import { useLiveQr } from '../../hooks/useLiveQr'
 import { speakTvAnnouncement, useTvAnnouncer } from '../../hooks/useTvAnnouncer'
+import { studioMode, studioModes, saveStudioMode, type StudioMode } from '../../lib/studioVoice'
 import { useTvSpotlight } from '../../hooks/useTvSpotlight'
 import { useTvState } from '../../hooks/useTvState'
 import {
@@ -254,11 +255,13 @@ export default function TvPage() {
   const voiceChoice = voiceOptions.some((voice) => voice.voiceURI === selectedVoiceUri)
     ? selectedVoiceUri
     : ''
-  useTvAnnouncer(state?.display_mode === 'queue' ? state : null, announcementsEnabled, voiceChoice)
+  const [mode, setMode] = useState(studioMode)
+  const announcer = useTvAnnouncer(state?.display_mode === 'queue' ? state : null, announcementsEnabled, voiceChoice, mode)
   const spotlight = useTvSpotlight(state?.display_mode === 'queue' ? state : null)
 
   function toggleAnnouncements() {
     const next = !announcementsEnabled
+    if (next && state?.tv_voice_studio) announcer.unlock()
     setAnnouncementsEnabledState(next)
     setAnnouncementsEnabled(next)
   }
@@ -269,6 +272,7 @@ export default function TvPage() {
   }
 
   function previewVoice() {
+    if (state?.tv_voice_studio) return announcer.preview()
     if (!state || !('speechSynthesis' in window)) return
     window.speechSynthesis.cancel()
     speakTvAnnouncement(
@@ -317,7 +321,16 @@ export default function TvPage() {
           <details className="tv-screen__voice-settings">
             <summary>{t('tv.announce.voiceSettings')}</summary>
             <div className="tv-screen__voice-menu">
-              <label>
+              {state.tv_voice_studio ? <>
+                <strong>{t('poster.voice')}</strong>
+                <div className="studio-options">
+                  {(Object.keys(studioModes) as StudioMode[]).map(key =>
+                    <button key={key} type="button" aria-pressed={mode === key}
+                      onClick={() => { setMode(key); saveStudioMode(key) }}>{studioModes[key]}</button>
+                  )}
+                </div>
+                {mode === 'both' && <small>{t('poster.order')}</small>}
+              </> : <label>
                 {t('tv.announce.voiceChoice')}
                 <select value={voiceChoice} onChange={(event) => changeVoice(event.target.value)}>
                   <option value="">{t('tv.announce.automaticVoice')}</option>
@@ -327,8 +340,8 @@ export default function TvPage() {
                     </option>
                   ))}
                 </select>
-              </label>
-              <button type="button" onClick={previewVoice}>
+              </label>}
+              <button type="button" disabled={state.tv_voice_studio && !announcementsEnabled} onClick={previewVoice}>
                 {t('tv.announce.previewVoice')}
               </button>
             </div>

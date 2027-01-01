@@ -41,7 +41,7 @@ class OrganizationUpdate(PatchModel):
     subscription_ends_at: TrialEnd | None = None
     limit_overrides: dict[Literal["max_queues", "max_operators", "max_cabinets", "max_tv_screens"],
                           Annotated[int, Field(strict=True, ge=-1)] | None] | None = None
-    feature_overrides: dict[Literal["custom_branding", "kiosk", "advanced_analytics", "telegram_digest"],
+    feature_overrides: dict[Literal["custom_branding", "kiosk", "advanced_analytics", "telegram_digest", "qr_poster", "tv_voice_studio"],
                             StrictBool | None] | None = None
     name: Name | None = None
     slug: str | None = None

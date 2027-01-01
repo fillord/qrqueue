@@ -1,7 +1,7 @@
 import type { Organization, StaffUser } from './types'
 
 export const resources = ['queues', 'cabinets', 'operators', 'tv_screens'] as const
-export const modules = ['custom_branding', 'kiosk', 'advanced_analytics', 'telegram_digest'] as const
+export const modules = ['custom_branding', 'kiosk', 'advanced_analytics', 'telegram_digest', 'qr_poster', 'tv_voice_studio'] as const
 export type Feature = typeof modules[number]
 type Resource = typeof resources[number]
 export type Limits = Record<`max_${Resource}`, number | null>

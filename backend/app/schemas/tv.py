@@ -100,6 +100,7 @@ class TVRecentCall(BaseModel):
 
 
 class TVStateOut(BaseModel):
+    tv_voice_studio: bool = False
     organization_name: str
     logo_url: str | None
     brand_color: str | None

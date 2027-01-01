@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import Billing from './Billing'
 import QueueMark from '../../components/QueueMark'
 import { useAuth } from '../../app/AuthContext'
@@ -75,7 +76,10 @@ export default function AdminOrganizationPage() {
 
   return (
     <div className="admin-page admin-organization">
-      <h1>{t('admin.organization.title')}</h1>
+      <div className="poster-entry">
+        <h1>{t('admin.organization.title')}</h1>
+        <Link to="/admin/organization/qr-poster">{t('poster.title')}</Link>
+      </div>
       <Billing settings />
 
       <form className="admin-organization__form" data-assistant-tour="organization-settings" onSubmit={(e) => void handleSubmit(e)}>

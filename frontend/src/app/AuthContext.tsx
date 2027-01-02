@@ -8,7 +8,7 @@ type AuthStatus = 'loading' | 'authenticated' | 'anonymous'
 
 /** Password step outcome: either a session, or a pending second factor
  * (with enrollment material when the account has no authenticator yet). */
-export type LoginOutcome = { kind: 'authenticated'; user: User } | { kind: 'totp'; setup: TotpSetup | null }
+export type LoginOutcome = { kind: 'authenticated'; user: User } | { kind: 'totp'; reason?: 'new_device' | 'new_ip' | null; setup: TotpSetup | null }
 
 interface AuthContextValue {
   user: User | null
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(
     async (email: string, password: string): Promise<LoginOutcome> => {
       const result = await apiLogin(email, password)
-      if (result.totp_required) return { kind: 'totp', setup: result.totp_setup }
+      if (result.totp_required) return { kind: 'totp', reason: result.reason, setup: result.totp_setup }
       return { kind: 'authenticated', user: await finishLogin() }
     },
     [finishLogin],

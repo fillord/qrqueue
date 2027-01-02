@@ -47,3 +47,10 @@
   .profile-page__header { align-items: flex-start; }
   .profile-page__identity span { line-height: 1.45; }
 }
+
+.trusted-list { margin-top:22px; border-top:1px solid var(--ob-border); font-size:14px; }
+.trusted-list > div { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding-top:16px; }
+.trusted-list h3 { margin:0; font-size:17px; }
+.trusted-list p { margin:6px 0 0; color:#586271; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.trusted-list button { font:inherit; color:#a52323; background:var(--ob-op-canvas); border:0; border-radius:10px; padding:9px 12px; cursor:pointer; }
+.trusted-list small { margin-left:6px; background:#def5e9; color:#00683f; border-radius:8px; padding:3px 6px; }

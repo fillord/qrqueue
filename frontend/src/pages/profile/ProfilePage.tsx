@@ -1,3 +1,4 @@
+import TrustedDevices from './TrustedDevices'
 import Subscription from './Subscription'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +16,7 @@ export default function ProfilePage() {
   const { t } = useTranslation()
   const { user, refreshUser } = useAuth()
   const [fullName, setFullName] = useState(user?.full_name ?? '')
+  const [trustRevision, setTrustRevision] = useState(0)
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -58,6 +60,7 @@ export default function ProfilePage() {
     setPending('password'); setError(''); setNotice('')
     try {
       await updateMyPassword(currentPassword, newPassword)
+      setTrustRevision(n=>n+1)
       await refreshUser()
       setCurrentPassword(''); setNewPassword(''); setConfirmPassword('')
       setNotice(t('profile.passwordSaved'))
@@ -169,6 +172,7 @@ export default function ProfilePage() {
           </label>
           <button className="profile-card__submit" type="submit" disabled={pending !== null}>{t('profile.savePassword')}</button>
         </form>
+        <TrustedDevices key={trustRevision}/>
       </section>
 
       <section className="profile-card profile-card--email" data-profile-section="email">

@@ -58,10 +58,11 @@ async def test_admin_must_enroll_totp_then_login_needs_a_fresh_code(client, db_s
     await db_session.refresh(admin)
     assert admin.totp_secret == secret
 
+    client.cookies.delete("ob_trusted_device")
     # Second login: enrolled, so no setup material is sent and the used code is rejected.
     await client.post("/api/auth/logout")
     body = await _password_step(client, admin.email, password)
-    assert body == {"totp_required": True, "totp_setup": None}
+    assert body == {"totp_required": True, "totp_setup": None, "reason": "new_device"}
     resp = await client.post("/api/auth/totp", json={"code": totp_code(secret, counter)})
     assert resp.status_code == 401 and resp.json()["detail"]["code"] == "invalid_totp"
     resp = await client.post("/api/auth/totp", json={"code": totp_code(secret, counter + 1)})

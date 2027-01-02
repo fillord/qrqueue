@@ -19,6 +19,7 @@ class TotpSetupOut(BaseModel):
 
 
 class LoginResponse(BaseModel):
+    reason: str | None = None
     totp_required: bool = False
     totp_setup: TotpSetupOut | None = None
 

@@ -142,6 +142,7 @@ export interface TotpSetup {
 }
 
 export interface LoginResult {
+  reason?: "new_device" | "new_ip" | null
   totp_required: boolean
   totp_setup: TotpSetup | null
 }

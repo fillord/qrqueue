@@ -1,3 +1,5 @@
+from ipaddress import ip_address
+
 from fastapi import Request
 from redis.asyncio import Redis
 
@@ -5,12 +7,25 @@ from app.config import settings
 from app.services.errors import ServiceError
 
 
+def get_client_ip(request: Request) -> str | None:
+    """Only expose the API through ingress that overwrites client IP headers."""
+    for value in (request.headers.get("cf-connecting-ip"),
+                  request.headers.get("x-forwarded-for", "").split(",", 1)[0],
+                  request.client.host if request.client else None):
+        if not value:
+            continue
+        try:
+            ip = ip_address(value.strip())
+        except ValueError:
+            return None  # Never trust a shared proxy address on malformed input.
+        if not getattr(ip, "scope_id", None):
+            return str(getattr(ip, "ipv4_mapped", None) or ip)
+        return None
+    return None
+
+
 def client_ip(request: Request) -> str:
-    """CF-Connecting-IP behind Cloudflare, else the (proxy-header-resolved) peer."""
-    forwarded = request.headers.get("cf-connecting-ip")
-    if forwarded:
-        return forwarded.strip()
-    return request.client.host if request.client else "unknown"
+    return get_client_ip(request) or "unknown"
 
 
 async def enforce_rate_limit(

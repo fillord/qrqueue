@@ -25,6 +25,7 @@ export default defineConfig({
         sw: resolve(rootDir, 'src/sw.ts'),
       },
       output: {
+        manualChunks: (id) => id.includes("/node_modules/react-dom/") ? "react-dom" : undefined,
         entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
       },
     },

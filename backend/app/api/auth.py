@@ -6,7 +6,7 @@ import jwt
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from PIL import Image, ImageOps, UnidentifiedImageError
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,7 +15,7 @@ from app.config import settings
 from app.db import get_db
 from app.models.enums import AuditActorType, UserRole
 from app.models.organization import Organization
-from app.models.user import User
+from app.models.user import TrustedDevice, User
 from app.models.user_profile_photo import UserProfilePhoto
 from app.redis import get_redis
 from app.schemas.auth import (
@@ -35,7 +35,8 @@ from app.security import (
     verify_totp,
 )
 from app.services.audit import log_action
-from app.services.rate_limit import enforce_rate_limit
+from app.services.rate_limit import enforce_rate_limit, get_client_ip
+from app.services.trusted_devices import active_devices, cookie_hash, remember_device, describe_agent
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -67,12 +68,12 @@ async def _record_login(db: AsyncSession, request: Request, user: User) -> None:
         entity_type="user",
         entity_id=user.id,
         organization_id=user.organization_id,
-        ip=request.client.host if request.client else None,
+        ip=get_client_ip(request),
     )
     await db.commit()
 
 
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse, response_model_exclude_unset=True)
 async def login(
     payload: LoginRequest,
     response: Response,
@@ -96,8 +97,22 @@ async def login(
             status_code=status.HTTP_403_FORBIDDEN, detail={"code": "organization_inactive"}
         )
 
+    verified_hash = user.password_hash
+    # Serialize trust decisions with password resets and device revocations.
+    await db.refresh(user, with_for_update=True)
+    if not user.is_active or user.deleted_at or user.password_hash != verified_hash:
+        raise HTTPException(401, "Invalid credentials")
+    reason = None
     setup: TotpSetupOut | None = None
     if user.totp_secret is not None:
+        device = await db.scalar(select(TrustedDevice).where(
+            *active_devices(user), TrustedDevice.token_hash == cookie_hash(request)))
+        if device and device.trusted_ip == get_client_ip(request):
+            device.last_used_at = datetime.now(timezone.utc)
+            await _record_login(db, request, user)
+            _set_session_cookie(response, user)
+            return LoginResponse(totp_required=False, totp_setup=None)
+        reason = "new_ip" if device else "new_device"
         pending = create_totp_pending_token(user.id, auth_version=user.auth_version)
     elif user.role.value in settings.totp_required_role_set:
         secret = generate_totp_secret()
@@ -106,7 +121,7 @@ async def login(
     else:
         await _record_login(db, request, user)
         _set_session_cookie(response, user)
-        return LoginResponse(totp_required=False)
+        return LoginResponse(totp_required=False, totp_setup=None)
 
     response.set_cookie(
         key=TOTP_PENDING_COOKIE,
@@ -114,7 +129,7 @@ async def login(
         max_age=TOTP_PENDING_MINUTES * 60,
         **_cookie_kwargs(),
     )
-    return LoginResponse(totp_required=True, totp_setup=setup)
+    return LoginResponse(totp_required=True, totp_setup=setup, reason=reason)
 
 
 @router.post("/totp", response_model=LoginResponse)
@@ -139,7 +154,7 @@ async def totp_step(
     if claims.get("purpose") != "totp" or not claims.get("sub"):
         raise expired
 
-    user = await db.get(User, uuid.UUID(claims["sub"]))
+    user = await db.get(User, uuid.UUID(claims["sub"]), with_for_update=True, populate_existing=True)
     if (user is None or not user.is_active or user.deleted_at is not None
             or claims.get("auth_version", 0) != user.auth_version
             or not await organization_is_active(db, user)):
@@ -174,9 +189,11 @@ async def totp_step(
             organization_id=user.organization_id,
         )
 
+    await db.flush()
+    await remember_device(db, user, request, response)
     await _record_login(db, request, user)
     _set_session_cookie(response, user)
-    return LoginResponse(totp_required=False)
+    return LoginResponse(totp_required=False, totp_setup=None)
 
 
 @router.post("/logout")
@@ -379,3 +396,24 @@ async def delete_my_photo(
                          organization_id=user.organization_id)
         await db.commit()
     return await _profile(db, user)
+
+
+@router.get("/trusted-devices")
+async def devices(request: Request, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    rows = await db.scalars(select(TrustedDevice).where(*active_devices(user))
+                            .order_by(TrustedDevice.last_used_at.desc()))
+    return [{"id": row.id, "trusted_ip": row.trusted_ip, "browser": describe_agent(row.user_agent),
+             "last_used_at": row.last_used_at, "is_current": row.token_hash == cookie_hash(request)}
+            for row in rows]
+
+
+@router.delete("/trusted-devices")
+@router.delete("/trusted-devices/{device_id}")
+async def revoke_devices(device_id: uuid.UUID | None = None, db: AsyncSession = Depends(get_db),
+                         user: User = Depends(current_user)):
+    stmt = update(TrustedDevice).where(*active_devices(user))
+    if device_id is not None:
+        stmt = stmt.where(TrustedDevice.id == device_id)
+    await db.execute(stmt.values(revoked_at=datetime.now(timezone.utc)))
+    await db.commit()
+    return {"ok": True}

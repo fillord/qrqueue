@@ -1,3 +1,4 @@
+import Lock from './Lock'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import QRCode from 'qrcode'
@@ -66,130 +67,130 @@ function TotpSetupBlock({ setup }: { setup: TotpSetup }) {
   )
 }
 
+function Otp({ code, change }: { code: string; change: (value: string) => void }) {
+  const { t } = useTranslation()
+  const cells = useRef<(HTMLInputElement | null)[]>([])
+  function write(index: number, input: string) {
+    const value = input.replace(/\D/g, '').slice(0, 6)
+    if (input && !value) return
+    const start = value.length === 6 ? 0 : Math.min(index, code.length)
+    change((code.slice(0, start) + value + code.slice(start + (value.length || 1))).slice(0, 6))
+    cells.current[Math.min(5, start + value.length)]?.focus()
+  }
+  return <div className="vault-otp">
+    {Array.from({length:6}, (_,i) => <input key={i} ref={el=>{cells.current[i]=el}}
+      autoComplete={i ? 'off' : 'one-time-code'} inputMode="numeric" autoFocus={!i}
+      aria-label={t('login.totp.code') + ' ' + (i+1)} value={code[i] ?? ''}
+      onFocus={e=>e.target.select()} onClick={e=>e.currentTarget.select()}
+      onPaste={e=>{e.preventDefault(); write(i, e.clipboardData.getData('text'))}}
+      onKeyDown={e=>{
+        if(e.key==='Backspace'){
+          e.preventDefault()
+          write(code[i] ? i : Math.max(0,i-1), '')
+        }
+      }}
+      onChange={e=>write(i,e.target.value.length === 2 && code[i] ? e.target.value.slice(-1) : e.target.value)} />)}
+  </div>
+}
+
 export default function LoginPage() {
   const { t } = useTranslation()
   const { login, completeTotp, status, user } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [visible, setVisible] = useState(false)
   const [code, setCode] = useState('')
-  const [totpStep, setTotpStep] = useState<{ setup: TotpSetup | null } | null>(null)
-  const [errorCode, setErrorCode] = useState<LoginErrorCode | null>(null)
-  const [submitting, setSubmitting] = useState(false)
+  const [step, setStep] = useState<{ setup: TotpSetup | null; reason?: string | null } | null>(null)
+  const [error, setError] = useState<LoginErrorCode | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [destination, setDestination] = useState('')
+  const open = !!destination
+  const progress = step ? code.length : Math.min(2,email.length/5) + Math.min(4,password.length/2)
 
   useEffect(() => {
-    if (status === 'authenticated' && user) {
-      navigate(roleHome(user.role), { replace: true })
+    if (destination) {
+      const id = setTimeout(()=>navigate(destination,{replace:true}),450)
+      return () => clearTimeout(id)
     }
-  }, [status, user, navigate])
+    if (!busy && status === 'authenticated' && user) navigate(roleHome(user.role), { replace: true })
+  }, [destination, busy, status, user, navigate])
 
-  async function handleSubmit(e: FormEvent) {
+  function back() {
+    setStep(null)
+    setCode('')
+    setError(null)
+  }
+
+  async function submit(e: FormEvent) {
     e.preventDefault()
-    setSubmitting(true)
-    setErrorCode(null)
+    if (busy || open || (step && code.length !== 6)) return
+    setBusy(true)
+    setError(null)
     try {
-      const outcome = await login(email, password)
-      if (outcome.kind === 'totp') {
-        setPassword('')
-        setTotpStep({ setup: outcome.setup })
+      if (step) {
+        setDestination(roleHome((await completeTotp(code)).role))
       } else {
-        navigate(roleHome(outcome.user.role), { replace: true })
+        const outcome = await login(email, password)
+        if (outcome.kind === 'totp') {
+          setPassword('')
+          setVisible(false)
+          setStep(outcome)
+        } else setDestination(roleHome(outcome.user.role))
       }
     } catch (err) {
-      setErrorCode(toErrorCode(err))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function handleTotpSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (code.length !== 6) return
-    setSubmitting(true)
-    setErrorCode(null)
-    try {
-      const loggedInUser = await completeTotp(code)
-      navigate(roleHome(loggedInUser.role), { replace: true })
-    } catch (err) {
-      const nextError = toErrorCode(err)
-      setErrorCode(nextError)
+      const reason = toErrorCode(err)
+      if (reason === 'totp_expired') back()
+      setError(reason)
       setCode('')
-      if (nextError === 'totp_expired') setTotpStep(null) // back to the password step
+      document.querySelector<HTMLInputElement>('.vault-otp input')?.focus()
     } finally {
-      setSubmitting(false)
+      setBusy(false)
     }
   }
 
-  if (totpStep) {
-    return (
-      <div className="login-page">
-        <form className="login-form" aria-busy={submitting} onSubmit={(e) => void handleTotpSubmit(e)}>
-          <LoginHeader />
-          <h1 className="login-form__title">{t(totpStep.setup ? 'login.totp.setupTitle' : 'login.totp.title')}</h1>
-          {totpStep.setup && <TotpSetupBlock setup={totpStep.setup} />}
-
-          <label className="login-form__field">
-            <span>{t('login.totp.code')}</span>
-            <input
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={6}
-              autoComplete="one-time-code"
-              autoFocus
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-              required
-            />
-          </label>
-
-          {errorCode && <p className="login-form__error" role="alert">{t(`login.errors.${errorCode}`)}</p>}
-
-          <button type="submit" disabled={submitting || code.length !== 6}>
-            {submitting ? t('login.submitting') : t('login.totp.submit')}
+  return <div className="login-page">
+    <div className="vault-card">
+      <LoginHeader />
+      <div className="vault-grid">
+        <div className="vault-stage">
+          <Lock progress={progress} open={open} error={!!error}/>
+          <span role="status">{t(open ? 'trust.open' : 'trust.locked')}</span>
+        </div>
+        <form className="vault-form" aria-busy={busy} onSubmit={submit}>
+          <h1>{t(step ? step.setup ? 'login.totp.setupTitle' : 'login.totp.title' : 'login.title')}</h1>
+          {step ? <>
+            {step.setup ? <TotpSetupBlock setup={step.setup}/> :
+              <p>{t(step.reason === 'new_ip' ? 'trust.new_ip' : 'trust.new_device')}</p>}
+            <Otp code={code} change={value=>{setCode(value);setError(null)}}/>
+          </> : <>
+            <label>{t('login.email')}
+              <input type="email" placeholder="name@example.com" value={email} autoComplete="username"
+                onChange={e=>{setEmail(e.target.value);setError(null)}} required/>
+            </label>
+            <div className="vault-password">
+              <label>{t('login.password')}
+                <input type={visible ? 'text':'password'} value={password} placeholder="••••••••"
+                  onChange={e=>{setPassword(e.target.value);setError(null)}} autoComplete="current-password" required/>
+              </label>
+              <button type="button" aria-label={t(visible?'trust.hide':'trust.show')} onClick={()=>setVisible(!visible)}>
+                <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
+                  <path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                  {visible && <path d="M3 3L21 21"/>}
+                </svg>
+              </button>
+            </div>
+          </>}
+          {error && <p className="login-form__error" role="alert">{t(`login.errors.${error}`)}</p>}
+          <button className="vault-action" type="submit" disabled={busy || open || !!step && code.length!==6}>
+            {t(open?'trust.welcome':busy?'login.submitting':step?'login.totp.submit':'login.submit')}
           </button>
-          <button type="button" className="login-form__link" disabled={submitting} onClick={() => { setTotpStep(null); setCode(''); setErrorCode(null) }}>
-            {t('login.totp.back')}
-          </button>
+          {step && <div className="vault-meta">
+            <p>{t('trust.notice')}</p>
+            <button type="button" disabled={busy || open} onClick={back}>{t('login.totp.back')}</button>
+          </div>}
         </form>
       </div>
-    )
-  }
-
-  return (
-    <div className="login-page">
-      <form className="login-form" aria-busy={submitting} onSubmit={(e) => void handleSubmit(e)}>
-        <LoginHeader />
-        <h1 className="login-form__title">{t('login.title')}</h1>
-
-        <label className="login-form__field">
-          <span>{t('login.email')}</span>
-          <input
-            type="email"
-            placeholder="name@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="username"
-            required
-          />
-        </label>
-
-        <label className="login-form__field">
-          <span>{t('login.password')}</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-
-        {errorCode && <p className="login-form__error" role="alert">{t(`login.errors.${errorCode}`)}</p>}
-
-        <button type="submit" disabled={submitting}>
-          {submitting ? t('login.submitting') : t('login.submit')}
-        </button>
-      </form>
     </div>
-  )
+  </div>
 }

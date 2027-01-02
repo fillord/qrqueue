@@ -413,6 +413,22 @@
     "saveAssistant": "Save assistant settings",
     "assistantSaved": "Assistant settings saved"
   },
+  "trust": {
+    "locked": "Locked",
+    "open": "Access granted",
+    "welcome": "Welcome",
+    "show": "Show password",
+    "hide": "Hide password",
+    "new_device": "New device. Enter the 6-digit code from your authenticator app.",
+    "new_ip": "Your IP address has changed. Enter the 6-digit code from your authenticator app.",
+    "devices": "Trusted devices",
+    "current": "Current",
+    "revoke": "Revoke",
+    "all": "Revoke all",
+    "empty": "No trusted devices",
+    "notice": "On this device with the same IP, you won’t need a code for 30 days.",
+    "failed": "Could not update the device list."
+  },
   "login": {
     "title": "Staff sign in",
     "email": "Email",

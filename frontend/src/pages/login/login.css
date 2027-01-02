@@ -1,22 +1,112 @@
-.login-page { flex: 1; display: grid; place-items: center; min-height: 100dvh; padding: 24px 16px; }
-.login-form {
-  display: grid; gap: 20px; width: min(100%, 436px); padding: clamp(22px, 6vw, 36px);
-  background: var(--ob-surface); border-radius: var(--ob-radius);
+.login-page {
+  --soft: var(--ob-op-canvas, #F2F3F5);
+  --green: #008952;
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 100dvh;
+  padding: 32px;
+  background: var(--soft);
+  color: var(--ob-text);
 }
-.login-form__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-.login-form__header .ob-mark { color: var(--ob-accent); font-size: 26px; }
-.login-form__header .language-switcher button { font-size: 12px; padding: 7px 8px; font-weight: 600; }
-.login-form__title { font-size: clamp(24px, 5vw, 29px); line-height: 1.16; letter-spacing: -.045em; margin: 0 0 6px; }
-.login-form button[type=submit] { margin-top: 6px; }
-.login-form__link { background: transparent; border: none; color: var(--ob-secondary); font: 550 14px var(--ob-font); }
+.vault-card {
+  width: min(100%, 960px);
+  padding: 32px 36px 36px;
+  background: #fff;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 5%);
+  border-radius: 24px;
+}
+.login-form__header {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.login-form__header .ob-mark {color:var(--green);font-size:26px}
+.login-form__header .language-switcher {padding:4px;border-radius:14px;background:var(--soft);border:0}
+.login-form__header .language-switcher button {font-size:12px;padding:8px 12px;font-weight:650;border-radius:11px}
+.login-form__header .language-switcher button[aria-pressed=true] {color:#007949;background:white;box-shadow:0 1px 3px #00000012}
+.vault-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6%;
+  margin: 28px 3% 0 0;
+}
+.vault-stage {
+  align-self: stretch;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 24px;
+  border-radius: 18px;
+  padding: 38px 18px 32px;
+  background: var(--soft);
+}
+.vault {width:min(100%,292px);overflow:visible;filter:drop-shadow(0 10px 8px rgb(40 38 30 / 14%))}
+.vault-stage span {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#52525b}
+.vault-stage span:before {content:'';width:9px;height:9px;background:#ef534c;border-radius:50%;box-shadow:0 0 0 4px #ea473412}
+.vault[data-state=unlocked]+span:before {background:#008952;box-shadow:0 0 0 4px #00895214}
+.vault-hook {transform-origin:244px 135px;transition:transform .32s cubic-bezier(.22,1.5,.4,1)}
+.vault[data-state=unlocked] .vault-hook {transform:translateY(-21px) rotate(16deg)}
+.vault-core {transform-origin:center;transform-box:fill-box}
+.vault[data-state=unlocked] .vault-core {animation:vaultFlip .32s ease-out}
+.vault[data-state=error] {animation:refuse .42s;filter:drop-shadow(6px 10px 15px #ee655446)}
+@keyframes vaultFlip {from{transform:rotateY(90deg) scale(.5)}}
+@keyframes refuse {20%,60%{transform:rotate(-5deg)}40%{transform:rotate(5deg)}80%{transform:rotate(2deg)}}
+.vault-form {display:grid;gap:23px;min-width:0}
+.vault-form h1 {font-size:clamp(26px,2.3vw,34px);letter-spacing:-.045em;margin:0;line-height:1.14}
+.vault-form p {font-size:15px;line-height:1.48;color:#52525b;margin:0}
+.vault-form label {display:grid;gap:10px;font-weight:600;font-size:14px}
+.vault-form input {display:block;box-sizing:border-box;width:100%;min-width:0;height:54px;padding:0 18px;background:var(--soft);border:1px solid transparent;border-radius:14px;font:inherit;font-size:16px;font-weight:450;color:inherit}
+.vault-form input:focus {
+  border-color: var(--green);
+  outline: 2px solid var(--green);
+  outline-offset: -2px;
+}
+.vault-password {position:relative}
+.vault-password input {padding-right:54px}
+.vault-password button,.vault-meta button {border:0;color:#52525b;background:transparent;cursor:pointer}
+.vault-password button {position:absolute;bottom:0;right:0;height:54px;width:54px;display:grid;place-items:center}
+.vault-form .vault-action {
+  border: 0;
+  height: 54px;
+  cursor: pointer;
+  background: var(--green);
+  color: white;
+  border-radius: 14px;
+  font: inherit;
+  font-weight: 650;
+  margin-top: 6px;
+}
+.ob-public .vault-form .vault-action:disabled {
+  opacity: 1;
+  background: var(--soft);
+  color: #68686f;
+  cursor: default;
+}
+.ob-public .vault-card:has([data-state=unlocked]) .vault-action {background:var(--green);color:white}
+.vault-action:hover:enabled {background:#007848}
+.vault-action:active:enabled {transform:translateY(1px)}
+.vault-otp {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.vault-otp input {text-align:center;padding:0;font-size:24px;font-weight:650;border-radius:13px;height:62px}
+.vault-meta {display:grid;gap:12px;text-align:center;font-size:14px}
+.vault-meta p {font-size:13px}
+.vault-meta button {font:inherit;font-weight:600;color:#007647}
+@media(max-width:800px){
+ .login-page {padding:16px}
+ .vault-card {max-width:470px;padding:22px 20px 30px}
+ .vault-grid {grid-template-columns:minmax(0,1fr);gap:26px;margin:18px 0 0}
+ .vault-stage {gap:12px;padding:18px 12px;border-radius:16px}
+ .vault {width:148px}
+ .vault-stage span {font-size:12px}
+ .vault-form {gap:16px}
+ .vault-form h1 {text-align:center;font-size:24px}
+ .vault-otp {gap:8px}
+ .vault-otp input {height:50px}
+ .login-form__header .language-switcher button {padding:7px 6px;font-size:11px}
+ .login-form__header .app-header__brand-name {font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){
+ .vault-card *, .vault-card .vault[data-state] .vault-core,.vault-card .vault[data-state] {transition:none;animation:none}
+}
 .login-form__totp-setup { display: grid; gap: 12px; text-align: center; font-size: 14px; line-height: 1.5; color: var(--ob-secondary); }
 .login-form__totp-setup p { margin: 0; }
 .login-form__totp-qr { justify-self: center; max-width: 100%; }
 .login-form__totp-secret code { display: block; margin-top: 6px; font-size: 16px; color: var(--ob-text); overflow-wrap: anywhere; }
-.ob-public .login-form .login-form__field input[autocomplete=one-time-code] {
-  text-align: center; font-size: 26px; font-weight: 650; letter-spacing: .38em; padding-left: calc(13px + .38em);
-}
-@media (max-width: 600px) {
-  .ob-public .login-form .login-form__field input { font-size: 16px; }
-  .login-form__header .language-switcher button { padding-inline: 6px; }
-}

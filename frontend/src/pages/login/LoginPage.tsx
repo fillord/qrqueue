@@ -1,5 +1,5 @@
 import Lock from './Lock'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import QRCode from 'qrcode'
 import { useTranslation } from 'react-i18next'
@@ -105,15 +105,15 @@ export default function LoginPage() {
   const [error, setError] = useState<LoginErrorCode | null>(null)
   const [busy, setBusy] = useState(false)
   const [destination, setDestination] = useState('')
-  const open = !!destination
+  const opening = !!destination
+  const [open, setOpen] = useState(false)
+  const markOpened = useCallback(() => setOpen(true), [])
   const progress = step ? code.length : Math.min(2,email.length/5) + Math.min(4,password.length/2)
 
   useEffect(() => {
-    if (destination) {
-      const id = setTimeout(()=>navigate(destination,{replace:true}),450)
-      return () => clearTimeout(id)
+    if (!destination && !busy && status === 'authenticated' && user) {
+      navigate(roleHome(user.role), { replace: true })
     }
-    if (!busy && status === 'authenticated' && user) navigate(roleHome(user.role), { replace: true })
   }, [destination, busy, status, user, navigate])
 
   function back() {
@@ -124,7 +124,7 @@ export default function LoginPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    if (busy || open || (step && code.length !== 6)) return
+    if (busy || opening || (step && code.length !== 6)) return
     setBusy(true)
     setError(null)
     try {
@@ -150,11 +150,12 @@ export default function LoginPage() {
   }
 
   return <div className="login-page">
-    <div className="vault-card">
+    <div className="vault-card" data-open={open}>
       <LoginHeader />
       <div className="vault-grid">
         <div className="vault-stage">
-          <Lock progress={progress} open={open} error={!!error}/>
+          <Lock progress={opening ? 6 : progress} open={opening} onOpened={markOpened} error={!!error}
+            onFinish={()=>navigate(destination,{replace:true})}/>
           <span role="status">{t(open ? 'trust.open' : 'trust.locked')}</span>
         </div>
         <form className="vault-form" aria-busy={busy} onSubmit={submit}>
@@ -182,12 +183,12 @@ export default function LoginPage() {
             </div>
           </>}
           {error && <p className="login-form__error" role="alert">{t(`login.errors.${error}`)}</p>}
-          <button className="vault-action" type="submit" disabled={busy || open || !!step && code.length!==6}>
+          <button className="vault-action" type="submit" disabled={busy || opening || !!step && code.length!==6}>
             {t(open?'trust.welcome':busy?'login.submitting':step?'login.totp.submit':'login.submit')}
           </button>
           {step && <div className="vault-meta">
             <p>{t('trust.notice')}</p>
-            <button type="button" disabled={busy || open} onClick={back}>{t('login.totp.back')}</button>
+            <button type="button" disabled={busy || opening} onClick={back}>{t('login.totp.back')}</button>
           </div>}
         </form>
       </div>

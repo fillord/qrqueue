@@ -32,24 +32,56 @@
 .vault-stage {
   align-self: stretch;
   display: grid;
-  place-content: center;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   justify-items: center;
   gap: 24px;
   border-radius: 18px;
   padding: 38px 18px 32px;
   background: var(--soft);
 }
-.vault {width:min(100%,292px);overflow:visible;filter:drop-shadow(0 10px 8px rgb(40 38 30 / 14%))}
+.vault {
+  position: relative;
+  width: min(100%, 292px);
+  perspective: 650px;
+  transform-origin: 50% 74%;
+}
+.vault > svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(4px 9px 7px rgb(50 45 35 / 13%));
+}
+.vault-core {
+  position: absolute;
+  width: 11.6667%;
+  aspect-ratio: 1;
+  left: 44.1667%;
+  top: 59.48718%;
+  transform-style: preserve-3d;
+  transform: rotateY(var(--flip, 0deg));
+}
+.vault-core svg {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  background: radial-gradient(circle at 32% 22%, white, #e7e6e1 60%, #b2b0aa);
+  box-shadow: inset 1px 2px 2px #fff, inset -1px -2px 2px #0002;
+  transform: translateZ(2px);
+}
+.vault-core svg + svg { transform: rotateY(180deg) translateZ(2px); background: white; }
 .vault-stage span {display:flex;align-items:center;gap:10px;font-size:14px;font-weight:600;color:#52525b}
 .vault-stage span:before {content:'';width:9px;height:9px;background:#ef534c;border-radius:50%;box-shadow:0 0 0 4px #ea473412}
-.vault[data-state=unlocked]+span:before {background:#008952;box-shadow:0 0 0 4px #00895214}
-.vault-hook {transform-origin:244px 135px;transition:transform .32s cubic-bezier(.22,1.5,.4,1)}
-.vault[data-state=unlocked] .vault-hook {transform:translateY(-21px) rotate(16deg)}
-.vault-core {transform-origin:center;transform-box:fill-box}
-.vault[data-state=unlocked] .vault-core {animation:vaultFlip .32s ease-out}
-.vault[data-state=error] {animation:refuse .42s;filter:drop-shadow(6px 10px 15px #ee655446)}
-@keyframes vaultFlip {from{transform:rotateY(90deg) scale(.5)}}
-@keyframes refuse {20%,60%{transform:rotate(-5deg)}40%{transform:rotate(5deg)}80%{transform:rotate(2deg)}}
+.vault-card[data-open=true] .vault-stage span:before {background:#008952;box-shadow:0 0 0 4px #00895214}
+.vault[data-state=error] { animation: refuse .46s ease-in-out; }
+@keyframes refuse {
+  12% { transform: translateX(-8px) rotate(-6deg); }
+  30% { transform: translateX(6px) rotate(5deg); }
+  48% { transform: translateX(-4px) rotate(-3deg); }
+  66% { transform: translateX(2px) rotate(1.8deg); }
+  84% { transform: rotate(-.7deg); }
+}
 .vault-form {display:grid;gap:23px;min-width:0}
 .vault-form h1 {font-size:clamp(26px,2.3vw,34px);letter-spacing:-.045em;margin:0;line-height:1.14}
 .vault-form p {font-size:15px;line-height:1.48;color:#52525b;margin:0}
@@ -81,7 +113,7 @@
   color: #68686f;
   cursor: default;
 }
-.ob-public .vault-card:has([data-state=unlocked]) .vault-action {background:var(--green);color:white}
+.ob-public .vault-card[data-open=true] .vault-action {background:var(--green);color:white;transition:none}
 .vault-action:hover:enabled {background:#007848}
 .vault-action:active:enabled {transform:translateY(1px)}
 .vault-otp {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}

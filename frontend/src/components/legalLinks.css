@@ -1,0 +1,5 @@
+.ob-legal-links {display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;line-height:1.45;font-size:13px}
+.ob-legal-links a {color:#52525b;text-decoration:none}
+.ob-legal-links a:hover {text-decoration:underline;color:#007345}
+.vault-card > .ob-legal-links {margin-top:24px}
+.landing-footer:has(.ob-legal-links) {flex-wrap:wrap;gap:16px}

@@ -1,3 +1,4 @@
+import { waitMessage } from '../../lib/waitMessage'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -18,12 +19,14 @@ export default function BookingPage() {
   const [slots, setSlots] = useState<Slot[]>()
   const [chosen, choose] = useState<Slot>()
   const [error, fail] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [seconds, setSeconds] = useState(60)
   const [busy, setBusy] = useState(false)
   const [refresh, reload] = useState(0)
   const step = chosen ? 3 : queue ? 2 : 1
   useEffect(() => {
     const c = new AbortController()
-    setOrg(undefined); select(undefined); choose(undefined); fail('')
+    setConsent(false); setOrg(undefined); select(undefined); choose(undefined); fail('')
     apiGet<Catalog>(url, undefined, c.signal).then(data => { setOrg(data); setDate(data.today) })
       .catch(e => { if (!c.signal.aborted) fail(errorKey(e)) })
     return () => c.abort()
@@ -48,7 +51,7 @@ export default function BookingPage() {
     <section className="bk-card">
       <div className="bk-line"><strong>{t('booking.title')}</strong><small>{t('booking.step', { n: step })}</small></div>
       <div className="bk-steps">{[1,2,3].map(n => <i key={n} data-on={step >= n}/>)}</div>
-      {error && <p role="alert">{t(error)}</p>}
+      {error && <p role="alert">{error === 'rate_limited' ? waitMessage(i18n.language, seconds) : t(error)}</p>}
       {!org ? !error && <div className="spinner"/> : <>
         {queue && <button disabled={busy} className="bk-back" onClick={() => {
           fail(''); if (chosen) choose(undefined); else select(undefined)
@@ -75,27 +78,35 @@ export default function BookingPage() {
           <p>{t('booking.local')} · {org.timezone}</p>
           {!slots ? !error && <div className="spinner"/> : !slots.length ? <p>{t('booking.empty')}</p> :
             <div className="bk-slots">{slots.map(s => <button key={s.slot_start} onClick={() => {
-              fail(''); choose(s)
+              fail(''); setConsent(false); choose(s)
             }}>{clock(s.slot_start, org.timezone)}</button>)}</div>}
         </> : <form onSubmit={async e => {
           e.preventDefault()
+          if (!consent || busy) return
           const fields = new FormData(e.currentTarget)
           setBusy(true); fail('')
           try {
             const result = await apiPost<{ management_url: string }>(url, {
-              queue_id: queue.id, slot_start: chosen.slot_start, visitor_name: fields.get('name'),
+              consent_accepted: consent, queue_id: queue.id, slot_start: chosen.slot_start, visitor_name: fields.get('name'),
               visitor_phone: fields.get('phone') || null, note: fields.get('note') || null,
             })
             navigate(result.management_url, { replace:true })
           } catch (err) {
-            fail(errorKey(err))
+            if (err instanceof ApiError && err.status === 429) {
+              setSeconds(err.retryAfter ?? 60)
+              fail('rate_limited')
+            } else fail(errorKey(err))
             if (err instanceof ApiError && err.status === 409) { choose(undefined); reload(n => n+1) }
           } finally { setBusy(false) }
         }}>
           <label>{t('booking.name')}<input name="name" autoComplete="name" maxLength={120} required pattern=".*\S.*"/></label>
           <label>{t('booking.phone')}<input type="tel" name="phone" autoComplete="tel" maxLength={32}/></label>
           <label>{t('booking.note')}<textarea name="note" rows={3} maxLength={240}/></label>
-          <button className="bk-main" disabled={busy}>{t('booking.submit')}</button>
+          <label className="bk-consent">
+            <input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/>
+            <span>{t('legal.consent')} <a href="/privacy" target="_blank" rel="noopener noreferrer">{t('legal.privacy')}</a></span>
+          </label>
+          <button className="bk-main" disabled={busy || !consent}>{t('booking.submit')}</button>
         </form>}
       </>}
     </section>

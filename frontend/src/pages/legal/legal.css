@@ -1,0 +1,11 @@
+.legal {background:#f2f3f5;min-height:100dvh;width:100%;padding:24px max(14px, (100% - 816px)/2) 40px;overflow-wrap:anywhere}
+.legal header,.legal header a {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.legal header {justify-content:space-between;margin:0 0 22px}
+.legal header a {color:#18181b;font-weight:700;text-decoration:none;letter-spacing:-.035em}
+.legal .ob-mark {color:#008952;width:24px}
+.legal > div:first-of-type {background:white;border-radius:22px;padding:clamp(22px,5vw,52px);margin-bottom:24px}
+.legal h1 {font-size:clamp(26px,4vw,38px);letter-spacing:-.045em;line-height:1.12;margin:0 0 16px}
+.legal h2 {font-size:19px;margin:28px 0 6px;letter-spacing:-.02em}
+.legal p,.legal footer {font-size:16px;color:#424248;line-height:1.6;margin:0}
+.legal a {color:#007343;text-underline-offset:3px}
+.legal footer {margin-top:30px;border-top:1px solid var(--ob-border);padding-top:20px}

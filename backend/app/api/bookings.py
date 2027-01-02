@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import active_organization, current_admin, current_client, current_organization_id
 from app.clock import local_date, utcnow
-from app.config import settings
+from pydantic import StrictBool
 from app.db import get_db
 from app.models.booking import Booking
 from app.models.client import Client
@@ -32,6 +32,7 @@ class Reservation(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
     queue_id: UUID
     slot_start: AwareDatetime
+    consent_accepted: StrictBool
     visitor_name: str = Field(min_length=1, max_length=120)
     visitor_phone: str | None = Field(None, max_length=32)
     note: str | None = Field(None, max_length=240)
@@ -90,7 +91,18 @@ async def available(db: DB, queue_id: UUID, date: Date, org: Organization = Depe
 
 @router.post(PUBLIC, status_code=201)
 async def create(payload: Reservation, request: Request, db: DB, redis: Cache, org: Organization = Depends(public_org)):
-    await enforce_rate_limit(redis, scope="book", key=client_ip(request), limit=settings.rate_limit_scan_per_minute)
+    if not payload.consent_accepted:
+        raise HTTPException(422, {"code": "consent_required"})
+    await enforce_rate_limit(redis, scope="book", key=client_ip(request), limit=10, window_seconds=600)
+    if payload.visitor_phone:
+        digits = "".join(str(int(c)) for c in payload.visitor_phone if c.isdecimal())
+        if not digits:
+            raise HTTPException(422, {"code": "invalid_phone"})
+        if len(digits) == 10:
+            digits = "7" + digits
+        elif len(digits) == 11 and digits.startswith("8"):
+            digits = "7" + digits[1:]
+        await enforce_rate_limit(redis, scope="book-phone", key=digits, limit=5, window_seconds=600)
     b, q, token = await reserve(db, org, payload)
     return {**card(org, q, b, utcnow()), "token": token, "management_url": f"/book/b/{b.id}#token={token}"}
 

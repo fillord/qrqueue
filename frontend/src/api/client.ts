@@ -3,6 +3,7 @@ import i18n from 'i18next'
 export class ApiError extends Error {
   status: number
   code: string
+  retryAfter?: number
   limit?: number
   ticketId?: string
   row?: number
@@ -59,6 +60,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
 
   if (!response.ok) {
+    if (response.status === 429) {
+      const error = new ApiError(429, 'rate_limited')
+      const data = await response.json().catch(() => null)
+      error.retryAfter = Number(response.headers.get('Retry-After') || data?.retry_after || data?.detail?.retry_after) || 60
+      throw error
+    }
     const { code, limit, ticketId, row, lastKind, retryAt, employeeName } = await parseErrorDetail(response)
     if (response.status === 401 && !new Headers(init?.headers).has('X-Queue-Kiosk-Token')) {
       window.dispatchEvent(new Event('api:unauthorized'))

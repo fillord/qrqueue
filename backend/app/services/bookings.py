@@ -81,7 +81,8 @@ async def reserve(db, org, payload):
     while code in used:
         code = f"B-{secrets.randbelow(1000000):06d}"
     token = secrets.token_urlsafe(32)
-    booking = Booking(organization_id=org.id, **payload.model_dump(), slot_end=chosen["slot_end"],
+    booking = Booking(organization_id=org.id, **payload.model_dump(exclude={"consent_accepted"}),
+                      consent_accepted_at=utcnow(), slot_end=chosen["slot_end"],
                       booking_code=code, access_token=digest(token))
     db.add(booking)
     await db.commit()

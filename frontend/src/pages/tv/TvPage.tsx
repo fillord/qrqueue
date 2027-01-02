@@ -1,3 +1,4 @@
+import ConnectionNotice from '../../components/ConnectionNotice'
 import QRCode from 'qrcode'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -307,14 +308,15 @@ export default function TvPage() {
     )
   }
 
-  if (state.display_mode !== 'queue') return <TvDisplay state={state} />
+  if (state.display_mode !== 'queue') return <>{offline && <ConnectionNotice/>}<TvDisplay state={state} /></>
   return (
     <QueueBoard
       state={state}
       qrToken={qrToken}
       controls={
         <div className="board-controls">
-          {(offline || qrOffline) && <span role="status">{t('tv.screen.offline')}</span>}
+          {offline && <ConnectionNotice/>}
+          {(!offline && qrOffline) && <span role="status">{t('tv.screen.offline')}</span>}
           <button type="button" className="tv-screen__announce-toggle" onClick={toggleAnnouncements}>
             {t(announcementsEnabled ? 'tv.announce.toggleOn' : 'tv.announce.toggleOff')}
           </button>

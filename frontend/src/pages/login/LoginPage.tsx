@@ -1,3 +1,5 @@
+import LegalLinks from '../../components/LegalLinks'
+import { waitMessage } from '../../lib/waitMessage'
 import Lock from './Lock'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -94,7 +96,8 @@ function Otp({ code, change }: { code: string; change: (value: string) => void }
 }
 
 export default function LoginPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const [seconds, setSeconds] = useState(60)
   const { login, completeTotp, status, user } = useAuth()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
@@ -139,6 +142,7 @@ export default function LoginPage() {
         } else setDestination(roleHome(outcome.user.role))
       }
     } catch (err) {
+      if (err instanceof ApiError) setSeconds(err.retryAfter ?? 60)
       const reason = toErrorCode(err)
       if (reason === 'totp_expired') back()
       setError(reason)
@@ -182,7 +186,7 @@ export default function LoginPage() {
               </button>
             </div>
           </>}
-          {error && <p className="login-form__error" role="alert">{t(`login.errors.${error}`)}</p>}
+          {error && <p className="login-form__error" role="alert">{error === 'rate_limited' ? waitMessage(i18n.language, seconds) : t(`login.errors.${error}`)}</p>}
           <button className="vault-action" type="submit" disabled={busy || opening || !!step && code.length!==6}>
             {t(open?'trust.welcome':busy?'login.submitting':step?'login.totp.submit':'login.submit')}
           </button>
@@ -192,6 +196,7 @@ export default function LoginPage() {
           </div>}
         </form>
       </div>
+      <LegalLinks/>
     </div>
   </div>
 }

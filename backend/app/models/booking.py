@@ -20,6 +20,7 @@ class Booking(UUIDPkMixin, Base):
     access_token: Mapped[str] = mapped_column(String(64))  # Only the digest of the bearer token.
     slot_start: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     slot_end: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    consent_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     visitor_name: Mapped[str] = mapped_column(String(120))
     visitor_phone: Mapped[str | None] = mapped_column(String(32))
     note: Mapped[str | None] = mapped_column(String(240))

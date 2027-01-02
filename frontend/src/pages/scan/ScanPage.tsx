@@ -1,3 +1,4 @@
+import { waitMessage } from '../../lib/waitMessage'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -29,11 +30,12 @@ const KNOWN_ERROR_CODES = [
  * short-lived code for a scoped selection token and lists this TV's queues.
  */
 export default function ScanPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('t')
   const isHall = searchParams.get('mode') === 'hall'
+  const [seconds, setSeconds] = useState(60)
   const [errorCode, setErrorCode] = useState<string | null>(null)
   const [options, setOptions] = useState<ScanOptions | null>(null)
   const [joining, setJoining] = useState(false)
@@ -54,6 +56,7 @@ export default function ScanPage() {
           navigate(`/t/${err.ticketId}`, { replace: true })
           return
         }
+        setSeconds(err.retryAfter ?? 60)
         setErrorCode(err.code)
       } else {
         setErrorCode('unknown_error')
@@ -85,6 +88,7 @@ export default function ScanPage() {
       try {
         setOptions(await getScanOptions(t0))
       } catch (err) {
+        if (err instanceof ApiError) setSeconds(err.retryAfter ?? 60)
         setErrorCode(err instanceof ApiError ? err.code : 'unknown_error')
       }
     }
@@ -104,7 +108,7 @@ export default function ScanPage() {
 
     return (
       <div className="scan-page scan-page--error">
-        <p className="scan-page__message">{errorCode === 'subscription_expired' ? t('billing.subscription_expired') : t(`scan.errors.${key}`)}</p>
+        <p className="scan-page__message">{errorCode === 'rate_limited' ? waitMessage(i18n.language, seconds) : errorCode === 'subscription_expired' ? t('billing.subscription_expired') : t(`scan.errors.${key}`)}</p>
         {key === 'token_expired' && <p className="scan-page__hint">{t('scan.hints.rescan')}</p>}
         {options && !['token_invalid', 'token_expired', 'token_not_yet_valid', 'queue_unavailable'].includes(key) &&
           <button className="scan-page__back" type="button" onClick={() => setErrorCode(null)}>{t('scan.choose.back')}</button>}

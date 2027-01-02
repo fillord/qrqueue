@@ -36,7 +36,7 @@ export default function Layout() {
     navigate('/login', { replace: true })
   }
 
-  if (pathname === '/login') {
+  if (['/login', '/privacy', '/terms'].includes(pathname)) {
     return <main className="app-shell ob-public"><Outlet /></main>
   }
 

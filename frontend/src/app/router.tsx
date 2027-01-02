@@ -31,6 +31,7 @@ const AttendancePhonePage = lazy(() => import('../pages/attendance/AttendancePho
 const AttendanceEnrollPage = lazy(() => import('../pages/attendance/AttendanceEnrollPage'))
 const DemoPage = lazy(() => import('../pages/demo/DemoPage'))
 const LandingPage = lazy(() => import('../pages/landing/LandingPage'))
+const LegalPage = lazy(() => import('../pages/legal/LegalPage'))
 const LoginPage = lazy(() => import('../pages/login/LoginPage'))
 const ProfilePage = lazy(() => import('../pages/profile/ProfilePage'))
 const CabinetSelectPage = lazy(() => import('../pages/operator/CabinetSelectPage'))
@@ -76,6 +77,8 @@ export default function AppRouter() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/q" element={<ScanPage />} />
           <Route path="/t/:id" element={<TicketPage />} />
+          <Route path="/privacy" element={<LegalPage page="privacy" />} />
+          <Route path="/terms" element={<LegalPage page="terms" />} />
           <Route path="/login" element={<LoginPage />} />
           <Route
             path="/profile"

@@ -30,9 +30,11 @@ it('reserves the local slot and navigates from the management link to the issued
   fireEvent.click(await screen.findByText(q.name))
   fireEvent.click(await screen.findByText('10:00'))
   fireEvent.change(screen.getByLabelText('Имя'), { target:{value:'Алия'} })
+  expect((screen.getByText('Подтвердить запись') as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByText('Подтвердить запись'))
   await screen.findByText(booking.booking_code)
-  expect(JSON.parse(fetch.mock.calls[2][1].body)).toMatchObject({queue_id:'q', slot_start:booking.slot_start})
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toMatchObject({consent_accepted:true,queue_id:'q', slot_start:booking.slot_start})
   fireEvent.click(screen.getByText(/Я на месте/))
   await screen.findByText('Boarding Pass')
   expect(fetch.mock.calls[4][1].headers['X-Booking-Token']).toBe('secret')
@@ -74,4 +76,18 @@ it('locks the staff screen on a disabled plan', async () => {
   render(<MemoryRouter><AdminBookings/></MemoryRouter>)
   await screen.findByText(/Модуль недоступен/)
   expect(screen.queryByText(/Скопировать/)).toBeNull()
+})
+
+it('prevents a form submission without explicit consent',async()=>{
+  const fetch = mock(org,[booking])
+  render(<MemoryRouter initialEntries={['/book/atlas']}><Routes>
+    <Route path="/book/:orgSlug" element={<BookingPage/>}/>
+  </Routes></MemoryRouter>)
+  fireEvent.click(await screen.findByText(q.name))
+  fireEvent.click(await screen.findByText('10:00'))
+  const consent=screen.getByRole('checkbox') as HTMLInputElement
+  expect(consent.checked).toBe(false)
+  expect(screen.getByRole('link',{name:'Политика конфиденциальности'}).getAttribute('target')).toBe('_blank')
+  fireEvent.submit(consent.form!)
+  expect(fetch).toHaveBeenCalledTimes(2)
 })

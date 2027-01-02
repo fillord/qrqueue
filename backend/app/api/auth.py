@@ -1,4 +1,9 @@
+import asyncio
+import logging
 import uuid
+from redis.exceptions import RedisError
+from app.models.audit_log import AuditLog
+from app.services.rate_limit import client_ip
 from datetime import datetime, timezone
 from io import BytesIO
 
@@ -58,13 +63,14 @@ def _set_session_cookie(response: Response, user: User) -> None:
     response.delete_cookie(key=TOTP_PENDING_COOKIE)
 
 
-async def _record_login(db: AsyncSession, request: Request, user: User) -> None:
+async def _record_login(db: AsyncSession, request: Request, user: User, counter: int | None = None) -> None:
     user.last_login_at = datetime.now(timezone.utc)
     await log_action(
         db,
         actor_type=AuditActorType.user,
         actor_id=user.id,
         action="user.login",
+        payload={"totp_counter": counter} if counter is not None else {},
         entity_type="user",
         entity_id=user.id,
         organization_id=user.organization_id,
@@ -82,9 +88,10 @@ async def login(
     redis: Redis = Depends(get_redis),
 ) -> LoginResponse:
     email = payload.email.lower()
-    await enforce_rate_limit(
-        redis, scope="login", key=email, limit=settings.rate_limit_login_per_minute
-    )
+    ip = client_ip(request)
+    await enforce_rate_limit(redis, scope="login-ip", key=ip, limit=60, window_seconds=300)
+    await enforce_rate_limit(redis, scope="login", key=f"{ip}|{email.strip().casefold()}",
+                             limit=settings.rate_limit_login_per_5_minutes, window_seconds=300)
 
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
@@ -145,6 +152,8 @@ async def totp_step(
     secret, or — during enrollment — against the secret carried by the pending
     token, persisting it on success. Each code is accepted once."""
     expired = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "totp_expired"})
+    ip = client_ip(request)
+    await enforce_rate_limit(redis, scope="totp-ip", key=ip, limit=40, window_seconds=300)
     if totp_pending is None:
         raise expired
     try:
@@ -161,7 +170,7 @@ async def totp_step(
         raise expired
 
     await enforce_rate_limit(
-        redis, scope="totp", key=str(user.id), limit=settings.rate_limit_login_per_minute
+        redis, scope="totp", key=f"{ip}|{user.id}", limit=6, window_seconds=300
     )
 
     setup_secret = claims.get("setup_secret")
@@ -173,8 +182,18 @@ async def totp_step(
     if counter is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "invalid_totp"})
     # A code is single-use: the same 30-second window cannot be replayed.
-    fresh = await redis.set(f"totp:used:{user.id}:{counter}", "1", ex=TOTP_PERIOD_SECONDS * 4, nx=True)
-    if not fresh:
+    # The user row is locked above. Check committed uses even after Redis recovers.
+    used = await db.scalar(select(AuditLog.id).where(
+        AuditLog.actor_id == user.id, AuditLog.action == "user.login",
+        AuditLog.payload["totp_counter"].as_integer() == counter,
+    ).limit(1))
+    try:
+        async with asyncio.timeout(1):
+            fresh = await redis.set(f"totp:used:{user.id}:{counter}", "1", ex=TOTP_PERIOD_SECONDS * 4, nx=True)
+    except (RedisError, OSError, TimeoutError):
+        logging.getLogger(__name__).warning("Redis unavailable; using transactional TOTP replay check")
+        fresh = True
+    if used is not None or not fresh:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail={"code": "invalid_totp"})
 
     if user.totp_secret is None:
@@ -191,7 +210,7 @@ async def totp_step(
 
     await db.flush()
     await remember_device(db, user, request, response)
-    await _record_login(db, request, user)
+    await _record_login(db, request, user, counter)
     _set_session_cookie(response, user)
     return LoginResponse(totp_required=False, totp_setup=None)
 

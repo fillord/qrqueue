@@ -8,6 +8,7 @@ import { openReconnectingSocket, wsBaseUrl } from '../lib/reconnectingWebSocket'
 export interface UseTicketResult {
   ticket: TicketDetail | null
   loading: boolean
+  offline: boolean
   notFound: boolean
   error: string | null
 }
@@ -23,6 +24,7 @@ export function useTicket(ticketId: string | undefined): UseTicketResult {
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
+  const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -62,7 +64,8 @@ export function useTicket(ticketId: string | undefined): UseTicketResult {
       void fetchOnce()
       handle = openReconnectingSocket({
         url: `${wsBaseUrl()}/ws/ticket/${ticketId}`,
-        onOpen: () => void fetchOnce(),
+        onOpen: () => { setOffline(false); void fetchOnce() },
+        onClose: () => setOffline(true),
         onMessage: (data) => {
           if (cancelled) return
           revision += 1
@@ -93,5 +96,5 @@ export function useTicket(ticketId: string | undefined): UseTicketResult {
     }
   }, [ticketId])
 
-  return { ticket, loading, notFound, error }
+  return { ticket, loading, notFound, error, offline }
 }

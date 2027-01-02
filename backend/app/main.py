@@ -115,6 +115,11 @@ app = FastAPI(title="Онлайн-очереди", lifespan=lifespan)
 
 @app.exception_handler(ServiceError)
 async def service_error_handler(request: Request, exc: ServiceError) -> JSONResponse:
+    if exc.code == "rate_limited":
+        retry = exc.extra["retry_after"]
+        return JSONResponse(status_code=429, headers={"Retry-After": str(retry)}, content={
+            "detail": "Too many requests", "code": exc.code, "retry_after": retry,
+        })
     return JSONResponse(status_code=exc.status_code, content={"detail": {"code": exc.code, **exc.extra}})
 
 

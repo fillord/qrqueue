@@ -1,3 +1,4 @@
+import ConnectionNotice from '../../components/ConnectionNotice'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router-dom'
@@ -24,7 +25,7 @@ export default function TicketPage() {
   const { id } = useParams<{ id: string }>()
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { ticket: liveTicket, loading, notFound, error: loadError } = useTicket(id)
+  const { ticket: liveTicket, offline, loading, notFound, error: loadError } = useTicket(id)
   const [ticket, setTicket] = useState<TicketDetail | null>(null)
   usePageBrand(ticket?.id === id ? ticket : null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -114,15 +115,18 @@ export default function TicketPage() {
   }
 
   return (
-    <BoardingPass
-      key={ticket.id}
-      ticket={ticket}
-      submitting={submitting}
-      error={actionError}
-      onLeave={handleLeave}
-      onConfirm={handleConfirm}
-      onRated={setTicket}
-    />
+    <>
+      {offline && <ConnectionNotice/>}
+      <BoardingPass
+        key={ticket.id}
+        ticket={ticket}
+        submitting={submitting}
+        error={actionError}
+        onLeave={handleLeave}
+        onConfirm={handleConfirm}
+        onRated={setTicket}
+      />
+    </>
   )
 }
 

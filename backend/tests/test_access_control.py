@@ -110,12 +110,13 @@ async def test_superadmin_can_reset_admin_totp(client, db_session, make_user, ma
 
 async def test_login_is_limited_per_email(client, rate_limits_on):
     email = f"limited-{uuid.uuid4()}@example.com"
-    for _ in range(settings.rate_limit_login_per_minute):
+    for _ in range(settings.rate_limit_login_per_5_minutes):
         assert (await client.post("/api/auth/login", json={"email": email, "password": "x"})).status_code == 401
     resp = await client.post("/api/auth/login", json={"email": email, "password": "x"})
     assert resp.status_code == 429
-    assert resp.json()["detail"]["code"] == "rate_limited"
-    assert resp.json()["detail"]["retry_after"] > 0
+    assert resp.json()["code"] == "rate_limited"
+    assert isinstance(resp.json()["detail"], str)
+    assert 0 < resp.json()["retry_after"] == int(resp.headers["Retry-After"]) <= 300
     other = await client.post("/api/auth/login", json={"email": f"other-{uuid.uuid4()}@example.com", "password": "x"})
     assert other.status_code == 401
 

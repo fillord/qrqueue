@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import uuid
 from datetime import datetime, timedelta
@@ -213,7 +214,11 @@ async def create_ticket(
     )
     if commit:
         await db.commit()
-        await publish_event(redis, queue.id, "ticket.created", ticket_id=str(ticket.id), status=ticket.status.value)
+        try:
+            async with asyncio.timeout(1):
+                await publish_event(redis, queue.id, "ticket.created", ticket_id=str(ticket.id), status=ticket.status.value)
+        except (RedisError, OSError, TimeoutError):
+            logger.warning("Ticket committed; realtime publication unavailable")
     return ticket
 
 

@@ -1,3 +1,4 @@
+import { waitMessage } from '../../lib/waitMessage'
 import ThermalReceipt from './ThermalReceipt'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -85,19 +86,37 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
   const serviceButtons = useRef<(HTMLButtonElement | null)[]>([])
   const resultButton = useRef<HTMLButtonElement | null>(null)
   const deadline = useRef(0)
+  const [retrySeconds, setRetrySeconds] = useState(60)
   const [choice, setChoice] = useState<KioskState['language']>()
   const language = choice ?? station?.language
   const t = i18n.getFixedT(language || i18n.language)
 
   const load = useCallback(async () => {
-    try { const value = await queueKioskApi.state(token); setStation(value); setOnline(true) }
+    try { const value = await queueKioskApi.state(token); setStation(value); setOnline(navigator.onLine) }
     catch (cause) {
       setOnline(false)
       if (cause instanceof ApiError && cause.status === 401) onUnpair()
     }
     finally { setChecked(true) }
   }, [token, onUnpair])
-  useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 15000); return () => clearInterval(timer) }, [load])
+  // This device uses REST polling, not the staff or TV socket.
+  useEffect(() => {
+    const resume = () => {
+      if (!navigator.onLine) setOnline(false)
+      else if (!document.hidden) void load()
+    }
+    resume()
+    const timer = window.setInterval(resume, 15000)
+    window.addEventListener('online', resume)
+    window.addEventListener('offline', resume)
+    document.addEventListener('visibilitychange', resume)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', resume)
+      window.removeEventListener('offline', resume)
+      document.removeEventListener('visibilitychange', resume)
+    }
+  }, [load])
 
   function rememberResult(value: KioskReceipt, pending: KioskIntent, stationId: string) {
     // Persist only the request ID/queue and display deadline, never visitor data.
@@ -177,6 +196,7 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
       else if (cause instanceof ApiError && [403, 404, 422, 429].includes(cause.status)) {
         sessionStorage.removeItem(intentKey(station.id)); setIntent(null); setStage('choose')
         deadline.current = Date.now() + 60000
+        setRetrySeconds(cause.retryAfter ?? 60)
         setError(`errors.${cause.code}`); void load()
       } else setError('pending')
     } finally { locked.current = false; setBusy(false) }
@@ -216,7 +236,7 @@ function KioskSession({ token, onUnpair }: { token: string; onUnpair: () => void
       }
     }
   }
-  const translatedError = error === 'errors.subscription_expired' ? t('billing.subscription_expired') : error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
+  const translatedError = error === 'errors.rate_limited' ? waitMessage(language || i18n.language, retrySeconds) : error === 'errors.subscription_expired' ? t('billing.subscription_expired') : error && (i18n.exists(`queueKiosk.${error}`) ? t(`queueKiosk.${error}`) : t('queueKiosk.error'))
   const canPrint = Boolean(receipt?.printing_enabled && station?.printing_enabled)
   return <main className="queue-kiosk" lang={language} style={brandStyle(station)}>
     <div className="queue-kiosk__screen">

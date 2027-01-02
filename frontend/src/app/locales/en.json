@@ -413,6 +413,11 @@
     "saveAssistant": "Save assistant settings",
     "assistantSaved": "Assistant settings saved"
   },
+  "legal": {
+    "privacy": "Privacy policy",
+    "terms": "Terms of use",
+    "consent": "I consent to the collection and processing of my personal data to book an appointment and receive a ticket."
+  },
   "trust": {
     "locked": "Locked",
     "open": "Access granted",

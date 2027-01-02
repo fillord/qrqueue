@@ -1,71 +1,87 @@
-const INITIAL_DELAY_MS = 500
-const MAX_DELAY_MS = 15000
+const delays = [1000, 2000, 4000, 8000, 15000, 30000]
+
+export function reconnectDelay(attempt: number, random = Math.random()) {
+  return Math.round(delays[Math.min(attempt, delays.length - 1)] * (.9 + random * .1))
+}
 
 export interface ReconnectingSocketOptions {
   url: string
   onMessage: (data: unknown) => void
-  /** Fired after the socket actually opens — good place to fire a one-off
-   * REST GET as a safety net against any event missed during the gap. */
   onOpen?: () => void
   onClose?: () => void
 }
 
 export interface ReconnectingSocketHandle {
   close: () => void
+  retry: () => void
 }
 
-/**
- * Opens `url` and keeps it open, reconnecting with exponential backoff
- * (capped at 15s) whenever the connection drops, until `close()` is called.
- * The backend always sends a fresh snapshot right after accepting a
- * connection, so every (re)connect already delivers current state on its
- * own — `onOpen` is purely an extra safety net on top of that.
- */
 export function openReconnectingSocket(options: ReconnectingSocketOptions): ReconnectingSocketHandle {
-  let socket: WebSocket | null = null
-  let closed = false
+  let socket: WebSocket | undefined
   let attempt = 0
-  let reconnectTimer: ReturnType<typeof setTimeout> | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let stopped = false
+
+  function release() {
+    clearTimeout(timer)
+    const old = socket
+    socket = undefined
+    old?.close()
+  }
+
+  function lost() {
+    release()
+    if (stopped) return
+    options.onClose?.()
+    if (navigator.onLine !== false) timer = setTimeout(connect, reconnectDelay(attempt++))
+  }
 
   function connect() {
-    if (closed) return
-    socket = new WebSocket(options.url)
-
-    socket.onopen = () => {
+    if (stopped) return
+    if (navigator.onLine === false) return lost()
+    release()
+    let ws: WebSocket
+    try { ws = new WebSocket(options.url) }
+    catch { lost(); return }
+    socket = ws
+    timer = setTimeout(lost, 12000)
+    ws.onopen = () => {
+      if (ws !== socket) return
+      clearTimeout(timer)
       attempt = 0
       options.onOpen?.()
     }
-    socket.onmessage = (event) => {
-      try {
-        options.onMessage(JSON.parse(event.data as string))
-      } catch {
-        // malformed frame — ignore, next one will be fine
-      }
+    ws.onmessage = event => {
+      if (ws !== socket) return
+      let data: unknown
+      try { data = JSON.parse(event.data as string) } catch { return }
+      options.onMessage(data)
     }
-    socket.onclose = scheduleReconnect
-    socket.onerror = () => socket?.close()
+    ws.onclose = ws.onerror = () => { if (socket === ws) lost() }
   }
 
-  function scheduleReconnect() {
-    if (closed) return
-    options.onClose?.()
-    const delay = Math.min(INITIAL_DELAY_MS * 2 ** attempt, MAX_DELAY_MS)
-    attempt += 1
-    reconnectTimer = setTimeout(connect, delay)
+  // A suspended device can retain an OPEN socket after its NAT mapping is gone.
+  function resume() {
+    if (document.visibilityState === 'visible') connect()
   }
-
+  function offline() { release(); options.onClose?.() }
+  window.addEventListener('online', connect)
+  window.addEventListener('offline', offline)
+  document.addEventListener('visibilitychange', resume)
   connect()
-
   return {
-    close: () => {
-      closed = true
-      if (reconnectTimer) clearTimeout(reconnectTimer)
-      socket?.close()
+    retry: connect,
+    close() {
+      stopped = true
+      window.removeEventListener('online', connect)
+      window.removeEventListener('offline', offline)
+      document.removeEventListener('visibilitychange', resume)
+      release()
     },
   }
 }
 
 export function wsBaseUrl(): string {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${protocol}//${window.location.host}`
+  return protocol + '//' + window.location.host
 }

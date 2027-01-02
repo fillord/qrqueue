@@ -1,3 +1,7 @@
+import asyncio
+import logging
+from hashlib import sha256
+from redis.exceptions import RedisError
 from ipaddress import ip_address
 
 from fastapi import Request
@@ -35,13 +39,17 @@ async def enforce_rate_limit(
     (scope, key). Raises rate_limited (429) with retry_after in seconds."""
     if not settings.rate_limit_enabled:
         return
-    redis_key = f"ratelimit:{scope}:{key}"
-    async with redis.pipeline(transaction=True) as pipe:
-        pipe.incr(redis_key)
-        pipe.ttl(redis_key)
-        count, ttl = await pipe.execute()
-    if ttl < 0:
-        await redis.expire(redis_key, window_seconds)
-        ttl = window_seconds
+    # No raw phone numbers, login names or IPs in Redis keys or warnings.
+    redis_key = f"ratelimit:{scope}:{sha256(key.encode()).hexdigest()}"
+    try:
+        async with asyncio.timeout(1):
+            async with redis.pipeline(transaction=True) as pipe:
+                pipe.incr(redis_key)
+                pipe.expire(redis_key, window_seconds, nx=True)
+                pipe.ttl(redis_key)
+                count, _, ttl = await pipe.execute()
+    except (RedisError, OSError, TimeoutError):
+        logging.getLogger(__name__).warning("Rate limit unavailable for %s; allowing request", scope)
+        return
     if count > limit:
-        raise ServiceError("rate_limited", 429, retry_after=ttl)
+        raise ServiceError("rate_limited", 429, retry_after=max(1, ttl))

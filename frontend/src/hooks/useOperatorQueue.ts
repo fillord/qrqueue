@@ -9,6 +9,8 @@ export interface UseOperatorQueueResult {
   queue: OperatorQueue | null
   loading: boolean
   cabinetNotSelected: boolean
+  offline: boolean
+  retry: () => void
   refresh: () => void
 }
 
@@ -27,22 +29,27 @@ export function useOperatorQueue(): UseOperatorQueueResult {
   const [queue, setQueue] = useState<OperatorQueue | null>(null)
   const [loading, setLoading] = useState(true)
   const [cabinetNotSelected, setCabinetNotSelected] = useState(false)
+  const [offline, setOffline] = useState(false)
+  const retry = useRef<() => void>(() => {})
+  const revision = useRef(0)
   const cancelledRef = useRef(false)
 
-  const fetchOnce = useCallback(async () => {
+  const fetchOnce = useCallback(async (resync = false) => {
+    const request = ++revision.current
     try {
       const data = await getOperatorQueue()
-      if (cancelledRef.current) return
+      if (cancelledRef.current || request !== revision.current) return
+      if (resync) setOffline(false)
       setQueue(data)
       setCabinetNotSelected(false)
     } catch (err) {
-      if (cancelledRef.current) return
+      if (cancelledRef.current || request !== revision.current) return
       if (err instanceof ApiError && err.status === 409 && err.code === 'cabinet_not_selected') {
         setCabinetNotSelected(true)
       }
       // any other error is transient — keep the last known state
     } finally {
-      if (!cancelledRef.current) setLoading(false)
+      if (!cancelledRef.current && request === revision.current) setLoading(false)
     }
   }, [])
 
@@ -52,20 +59,24 @@ export function useOperatorQueue(): UseOperatorQueueResult {
 
     const handle = openReconnectingSocket({
       url: `${wsBaseUrl()}/ws/operator`,
-      onOpen: () => void fetchOnce(),
+      onClose: () => { revision.current++; setOffline(true) },
+      onOpen: () => void fetchOnce(true),
       onMessage: (data) => {
         if (cancelledRef.current) return
+        setOffline(false)
+        revision.current++
         setQueue(data as OperatorQueue)
         setCabinetNotSelected(false)
         setLoading(false)
       },
     })
 
+    retry.current = handle.retry
     return () => {
       cancelledRef.current = true
       handle.close()
     }
   }, [fetchOnce])
 
-  return { queue, loading, cabinetNotSelected, refresh: () => void fetchOnce() }
+  return { queue, offline, retry: () => retry.current(), loading, cabinetNotSelected, refresh: () => void fetchOnce() }
 }

@@ -16,12 +16,14 @@ export function useTvState(deviceToken: string): UseTvStateResult {
   const [state, setState] = useState<TvState | null>(null)
   const [loading, setLoading] = useState(true)
   const [rejected, setRejected] = useState(false)
+  const [disconnected, setDisconnected] = useState(false)
   const [offline, setOffline] = useState(false)
 
   useEffect(() => {
     let cancelled = false
     let revision = 0
     let retryTimer: ReturnType<typeof setTimeout> | undefined
+    setDisconnected(false)
     setState(null)
     setLoading(true)
     setRejected(false)
@@ -58,11 +60,11 @@ export function useTvState(deviceToken: string): UseTvStateResult {
     }, 30_000)
     const handle = openReconnectingSocket({
       url: `${wsBaseUrl()}/ws/tv?device_token=${encodeURIComponent(deviceToken)}`,
-      onOpen: () => void fetchOnce(),
+      onOpen: () => { setDisconnected(false); void fetchOnce() },
       onClose: () => {
         if (!cancelled) {
-          setOffline(true)
-          void fetchOnce() // A revoked device token is rejected immediately, without waiting for the next heartbeat.
+          setDisconnected(true)
+          if (navigator.onLine) void fetchOnce() // A revoked device token is rejected immediately, without waiting for the next heartbeat.
         }
       },
       onMessage: (data) => {
@@ -83,5 +85,5 @@ export function useTvState(deviceToken: string): UseTvStateResult {
     }
   }, [deviceToken])
 
-  return { state, loading, rejected, offline }
+  return { state, loading, rejected, offline: offline || disconnected }
 }

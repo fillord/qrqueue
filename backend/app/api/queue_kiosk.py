@@ -233,7 +233,7 @@ async def issue_ticket(payload: IssueInput, item: QueueKiosk = Depends(device), 
     queue = await db.get(Queue, payload.queue_id)
     if queue is None or queue.organization_id != item.organization_id or queue.deleted_at is not None:
         raise ServiceError("kiosk_queue_not_found", 404)
-    await enforce_rate_limit(redis, scope="queue-kiosk-issue", key=str(item.id), limit=20)
+    await enforce_rate_limit(redis, scope="queue-kiosk-issue", key=str(item.id), limit=90)
     org = await active_org(db, item.organization_id)
     ticket = await create_ticket(db, redis, organization=org, queue=queue, source=TicketSource.kiosk,
                                  actor_type=AuditActorType.system, actor_id=item.id, commit=False)

@@ -26,7 +26,7 @@ def target(org, q):
     tomorrow = utcnow().astimezone(ZoneInfo(org.timezone)) + timedelta(days=1)
     at = tomorrow.replace(hour=10, minute=0, second=0, microsecond=0)
     return (f"/api/public/orgs/{org.slug}/booking", at,
-            dict(queue_id=str(q.id), slot_start=at.isoformat(), visitor_name="Ada"))
+            dict(queue_id=str(q.id), slot_start=at.isoformat(), visitor_name="Ada", consent_accepted=True))
 
 
 @pytest.mark.parametrize("plan", list(Plan))

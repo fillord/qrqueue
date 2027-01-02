@@ -1,3 +1,4 @@
+import LegalLinks from '../../components/LegalLinks'
 import {
   Bank,
   BellRinging,
@@ -192,6 +193,7 @@ export default function LandingPage() {
 
       <footer className="landing-footer">
         <span>{t('landing.footer.rights', { year: new Date().getFullYear() })}</span>
+      <LegalLinks/>
         <Link className="landing-footer__login" to="/login">
           {t('landing.footer.staffLogin')}
         </Link>

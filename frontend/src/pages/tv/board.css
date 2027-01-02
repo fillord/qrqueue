@@ -132,3 +132,12 @@ html:has(.ob-tv), body:has(.ob-tv) { overflow: hidden; }
 @media (max-height: 850px) {
   .board-controls .tv-screen__voice-menu:has(.studio-options) { transform: scale(.8); }
 }
+
+.board-controls .ob-badge {
+  position: static;
+  background: rgb(255 205 90 / 14%);
+  color: #ffda83;
+  padding: .45vw .8vw;
+  font-size: 1.05vw;
+  white-space: nowrap;
+}

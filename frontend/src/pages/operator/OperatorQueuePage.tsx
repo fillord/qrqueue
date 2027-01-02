@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import ConnectionNotice from '../../components/ConnectionNotice'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
@@ -50,14 +51,15 @@ function isTypingTarget(target: EventTarget | null): boolean {
 export default function OperatorQueuePage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const { queue, loading, cabinetNotSelected, refresh } = useOperatorQueue()
+  const { queue, loading, cabinetNotSelected, refresh, offline, retry } = useOperatorQueue()
   usePageBrand(queue)
   const { toasts, push, dismiss } = useToasts()
   const [cabinetLabel, setCabinetLabel] = useState<string | null>(null)
   const [queueName, setQueueName] = useState<string | null>(null)
   const [transferTarget, setTransferTarget] = useState<OperatorTicket | null>(null)
   const [pauseModalOpen, setPauseModalOpen] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [pending, setBusy] = useState(false)
+  const busy = pending || offline
   const [noShowId, setNoShowId] = useState<string | null>(null)
   const ticket = queue?.current_ticket
   const paused = queue?.cabinet_status === 'paused'
@@ -98,8 +100,11 @@ export default function OperatorQueuePage() {
       .catch(() => undefined)
   }, [queue?.queue_id])
 
+  const actionInFlight = useRef(false)
   const runAction = useCallback(
     async (action: () => Promise<unknown>) => {
+      if (offline || actionInFlight.current) return
+      actionInFlight.current = true
       setBusy(true)
       try {
         await action()
@@ -113,11 +118,12 @@ export default function OperatorQueuePage() {
           push(t('operator.errors.unknown_error'))
         }
       } finally {
+        actionInFlight.current = false
         refresh()
         setBusy(false)
       }
     },
-    [push, refresh, t],
+    [push, refresh, t, offline],
   )
 
   const primary = useMemo(
@@ -155,6 +161,7 @@ export default function OperatorQueuePage() {
   if (loading || !queue) {
     return (
       <div className="operator-queue">
+      {offline && <ConnectionNotice retry={retry}/>}
         <div className="spinner" aria-hidden="true" />
       </div>
     )
@@ -163,6 +170,7 @@ export default function OperatorQueuePage() {
   const next = queue.waiting[0]
   return (
     <div className="operator-queue">
+      {offline && <ConnectionNotice retry={retry}/>}
       <header className="operator-queue__header">
         <div>
           <span className="operator-queue__queue-name">{queueName ?? t('ob.queue')}</span>

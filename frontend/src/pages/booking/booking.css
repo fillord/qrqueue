@@ -70,3 +70,6 @@
   .bk-head { display: none; }
   .bk-actions { grid-column: 1/-1; }
 }
+.bk label.bk-consent {display:flex;align-items:flex-start;gap:10px;line-height:1.45;font-weight:400}
+.bk .bk-consent input {flex:none;width:20px;height:20px;margin:0;accent-color:#008952}
+.bk .bk-consent a {color:#007345;text-underline-offset:3px}
